@@ -1,8 +1,9 @@
-node_modules/
+*.apk
+*.idsig
+*.keystore
+.env
+.env.local
+app/build/
 build/
+node_modules/
 dist/
-coverage/
-.DS_Store
-*.log
-.env*
-!.env.example

@@ -1,27 +1,638 @@
-<!doctype html>
-<html lang="bn" class="dark">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>NAFI GPT - Personal AI Companion</title>
-    <meta name="description" content="NAFI GPT - The personal, unlimited, intelligent AI companion for phone and desktop. Fluent in Bengali and all world languages, with voice conversation, personal memory vault, and zero limits." />
-    <meta property="og:title" content="NAFI GPT - Personal AI Companion" />
-    <meta property="og:description" content="NAFI GPT - The personal, unlimited, intelligent AI companion for phone and desktop. Fluent in Bengali and all world languages, with voice conversation, personal memory vault, and zero limits." />
-    <meta property="og:type" content="website" />
-    <meta name="theme-color" content="#090d16" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="NAFI GPT" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Hind+Siliguri:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  </head>
-  <body class="bg-[#090d16] text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-200 min-h-screen">
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
-</html>
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>NAFI GPT — Personal AI Assistant</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--bg:#0d0d12;--panel:#17171f;--panel2:#1f1f2a;--line:#2a2a38;--text:#ececf1;--muted:#9a9aad;--accent:#14b8a6;--accent2:#2dd4bf;--user:#1e3a36}
+body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans Bengali',sans-serif;background:var(--bg);color:var(--text);height:100dvh;display:flex;overflow:hidden}
+#sidebar{width:270px;background:#101016;border-right:1px solid var(--line);display:flex;flex-direction:column;transition:margin .25s;z-index:30}
+#sidebar.hidden{margin-left:-271px}
+.brand{padding:16px;display:flex;align-items:center;gap:11px;border-bottom:1px solid var(--line)}
+.logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(145deg,#0f766e,#134e4a);display:flex;align-items:center;justify-content:center;font-size:23px;font-weight:800;color:#fff;box-shadow:0 0 18px rgba(45,212,191,.35);flex:none}
+.brand b{font-size:18px;letter-spacing:.5px}.brand small{display:block;color:var(--muted);font-size:11px;font-weight:400}
+#newChat{margin:14px;padding:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:12px;font-size:15px;cursor:pointer;text-align:left}
+#newChat:hover{border-color:var(--accent)}
+#chatList{flex:1;overflow-y:auto;padding:0 10px}
+.chatItem{padding:11px 12px;border-radius:10px;cursor:pointer;color:#cfcfda;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.chatItem:hover,.chatItem.active{background:var(--panel2)}
+.chatItem .del{color:var(--muted);flex:none;padding:2px 6px}
+.sideFoot{padding:14px;border-top:1px solid var(--line)}
+.sideFoot button{width:100%;padding:11px;background:none;border:1px solid var(--line);border-radius:12px;color:var(--text);font-size:14px;cursor:pointer}
+#main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);background:rgba(13,13,18,.9)}
+header button{background:none;border:none;color:var(--text);font-size:21px;cursor:pointer;padding:4px}
+header .title{font-weight:700;font-size:17px}header .sub{color:var(--muted);font-size:12px}
+header .spacer{flex:1}
+#voiceBtn{font-size:15px;font-weight:700;border:1px solid var(--accent)!important;border-radius:22px;padding:9px 16px!important;background:linear-gradient(145deg,#0f766e,#134e4a);color:#fff}
+#voiceBtn.on{color:var(--accent2);border-color:var(--accent)!important}
+#messages{flex:1;overflow-y:auto;padding:22px 16px 10px}
+.wrap{max-width:780px;margin:0 auto}
+.msg{display:flex;gap:12px;margin-bottom:22px;line-height:1.65;font-size:15.5px;word-wrap:break-word}
+.avatar{width:34px;height:34px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px}
+.msg.ai .avatar{background:linear-gradient(145deg,#0f766e,#134e4a);color:#fff}
+.msg.user{flex-direction:row-reverse}
+.msg.user .avatar{background:#334155;color:#fff}
+.bubble{max-width:82%;padding:12px 16px;border-radius:18px;white-space:pre-wrap}
+.msg.user .bubble{background:var(--user);border-bottom-right-radius:6px}
+.msg.ai .bubble{background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:6px}
+.bubble img{max-width:100%;border-radius:12px;display:block}
+.bubble a{color:var(--accent2)}
+.typing span{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--muted);margin-right:4px;animation:blink 1.2s infinite}
+.typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+#welcome{text-align:center;padding:8vh 10px 4vh}
+#welcome .logo{width:76px;height:76px;font-size:40px;border-radius:22px;margin:0 auto 18px}
+#welcome h1{font-size:27px;margin-bottom:8px}#welcome p{color:var(--muted);line-height:1.6}
+.chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:24px}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--text);padding:11px 16px;border-radius:14px;cursor:pointer;font-size:14px}
+.chip:hover{border-color:var(--accent)}
+#composer{padding:10px 14px calc(12px + env(safe-area-inset-bottom))}
+#composer .wrap{display:flex;gap:9px;align-items:flex-end;background:var(--panel2);border:1px solid var(--line);border-radius:24px;padding:8px}
+#composer .wrap:focus-within{border-color:var(--accent)}
+#input{flex:1;background:none;border:none;outline:none;color:var(--text);font-size:16px;resize:none;max-height:130px;padding:9px 8px;font-family:inherit}
+#input::placeholder{color:var(--muted)}
+.cbtn{width:42px;height:42px;border-radius:50%;border:none;cursor:pointer;font-size:19px;flex:none;background:#2a2a38;color:var(--text)}
+.cbtn.active{background:var(--accent);color:#04211d}
+#sendBtn{background:var(--accent);color:#04211d;font-weight:800}
+#sendBtn:disabled{opacity:.4}
+.hint{text-align:center;color:#6b6b7d;font-size:11.5px;margin-top:8px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:50;padding:18px}
+.modal.open{display:flex}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px;max-width:460px;width:100%;max-height:90dvh;overflow-y:auto}
+.card h2{font-size:19px;margin-bottom:6px}.card p{color:var(--muted);font-size:13.5px;line-height:1.65;margin-bottom:14px}
+.card label{font-size:13px;color:var(--muted);display:block;margin:14px 0 6px}
+.card input[type=password],.card input[type=text],.card select{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:15px;outline:none}
+.card input:focus{border-color:var(--accent)}
+.row{display:flex;align-items:center;justify-content:space-between;margin-top:16px;font-size:14.5px}
+.switch{width:50px;height:28px;border-radius:20px;background:#333344;position:relative;cursor:pointer;flex:none}
+.switch:after{content:'';position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;top:3px;left:3px;transition:.2s}
+.switch.on{background:var(--accent)}.switch.on:after{left:25px}
+.primary{width:100%;padding:14px;margin-top:22px;border:none;border-radius:13px;background:var(--accent);color:#04211d;font-size:16px;font-weight:700;cursor:pointer}
+.ghost{width:100%;padding:12px;margin-top:9px;border:1px solid var(--line);border-radius:13px;background:none;color:var(--text);font-size:14.5px;cursor:pointer}
+.steps{background:var(--bg);border:1px solid var(--line);border-radius:13px;padding:14px 16px;font-size:13.5px;line-height:1.9;color:#cfcfda}
+.steps a{color:var(--accent2)}
+#toast{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:#262633;border:1px solid var(--line);color:var(--text);padding:11px 18px;border-radius:24px;font-size:13.5px;display:none;z-index:60;max-width:90vw;text-align:center}
+#voiceOverlay{position:fixed;inset:0;background:radial-gradient(circle at 50% 38%,#123b36,#0d0d12 68%);z-index:70;display:none;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center}
+#voiceOverlay.open{display:flex}
+#voiceOrb{width:168px;height:168px;border-radius:50%;border:none;background:linear-gradient(145deg,#2dd4bf,#0f766e);font-size:72px;cursor:pointer;box-shadow:0 0 0 0 rgba(45,212,191,.55);animation:pulse 1.8s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 34px rgba(45,212,191,0)}100%{box-shadow:0 0 0 0 rgba(45,212,191,0)}}
+#voiceStatus{font-size:22px;font-weight:700;margin:28px 0 10px;line-height:1.5}
+#voiceText{color:#cfcfda;font-size:16px;line-height:1.7;max-width:560px;min-height:54px}
+#voiceStop{margin-top:30px;padding:15px 30px;border:none;border-radius:28px;background:#dc2626;color:#fff;font-size:17px;font-weight:700;cursor:pointer}
+@media(max-width:720px){#sidebar{position:fixed;top:0;bottom:0;left:0;box-shadow:8px 0 30px rgba(0,0,0,.5)}}
+</style>
+</head>
+<body>
+<aside id="sidebar" class="hidden">
+  <div class="brand"><div class="logo">N</div><div><b>NAFI GPT</b><small>Personal AI Assistant</small></div></div>
+  <button id="newChat">＋ &nbsp;New chat</button>
+  <div id="chatList"></div>
+  <div class="sideFoot"><button onclick="openSettings()">⚙️ &nbsp;Settings / API Key</button></div>
+</aside>
+<div id="main">
+  <header>
+    <button onclick="toggleSidebar()" aria-label="Menu">☰</button>
+    <div><div class="title">NAFI GPT</div><div class="sub">নাফি স্যারের personal assistant</div></div>
+    <div class="spacer"></div>
+    <button id="voiceBtn" onclick="toggleVoiceMode()">📞 Voice Call</button>
+    <button onclick="openSettings()" aria-label="Settings">⚙️</button>
+  </header>
+  <div id="messages"><div class="wrap" id="msgWrap"></div></div>
+  <div id="composer">
+    <div class="wrap">
+      <button class="cbtn" id="imgBtn" title="Image generate" onclick="toggleImageMode()">🖼️</button>
+      <textarea id="input" rows="1" placeholder="NAFI GPT-কে message লিখুন…"></textarea>
+      <button class="cbtn" id="micBtn" title="Voice input" onclick="startVoice()">🎤</button>
+      <button class="cbtn" id="sendBtn" title="Send" onclick="send()">➤</button>
+    </div>
+    <div class="hint" id="modeHint">NAFI GPT ভুল করতে পারে — গুরুত্বপূর্ণ তথ্য যাচাই করে নিন।</div>
+  </div>
+</div>
 
+<div class="modal" id="settingsModal">
+  <div class="card">
+    <h2>⚙️ Settings</h2>
+    <p>আপনার নিজের free <b>Groq API key</b> একবার বসালেই NAFI GPT চলবে। Key শুধু এই device-এই থাকে, কোথাও পাঠানো হয় না।</p>
+    <div class="steps">
+      <b>Free Groq API key পাওয়ার নিয়ম:</b><br>
+      ১. <a href="https://console.groq.com/keys" target="_blank">console.groq.com</a> খুলুন<br>
+      ২. Google/Gmail দিয়ে login করুন<br>
+      ৩. বাম পাশে <b>API Keys</b> → <b>Create API Key</b> বাটনে চাপ দিন<br>
+      ৪. Key-টা copy করে নিচে paste করুন
+    </div>
+    <label>Groq API Key (প্রধান — chat ও voice-এর জন্য)</label>
+    <input type="password" id="groqKeyInput" placeholder="gsk_… দিয়ে শুরু হওয়া key paste করুন" autocomplete="off">
+    <label>Gemini API Key (ঐচ্ছিক — শুধু ছবি বানানোর জন্য)</label>
+    <input type="password" id="apiKeyInput" placeholder="থাকলে paste করুন, না থাকলেও chat চলবে" autocomplete="off">
+    <label>Chat model (Groq)</label>
+    <select id="modelSelect">
+      <option value="auto">Auto — সেরা model নিজে খুঁজে নেবে (সেরা)</option>
+      <option value="llama-3.3-70b-versatile">Llama 3.3 70B (সেরা উত্তর)</option>
+      <option value="llama-3.1-8b-instant">Llama 3.1 8B (দ্রুত, বেশি limit)</option>
+      <option value="openai/gpt-oss-120b">GPT-OSS 120B</option>
+      <option value="qwen/qwen3-32b">Qwen3 32B</option>
+    </select>
+    <p id="workingModel" style="margin-top:8px"></p>
+    <div class="row"><span>🔊 Voice reply (উত্তর শোনা)</span><div class="switch" id="voiceSwitch" onclick="toggleVoiceReply()"></div></div>
+    <button class="primary" onclick="saveSettings()">Save করুন</button>
+    <button class="ghost" onclick="closeSettings()">বন্ধ করুন</button>
+  </div>
+</div>
+<div id="voiceOverlay">
+  <button id="voiceOrb" onclick="voiceOrbTap()" aria-label="Voice">🎤</button>
+  <div id="voiceStatus">বলুন, নাফি স্যার…</div>
+  <div id="voiceText">বাংলায় বললেই আমি শুনে উত্তর দেবো, তারপর আবার শুনবো।</div>
+  <button id="voiceStop" onclick="stopVoiceMode()">⏹ কথা বন্ধ করুন</button>
+</div>
+<div id="toast"></div>
+
+<script>
+var GREETING = 'স্বাগতম, নাফি স্যার! আমি আপনার personal AI assistant NAFI GPT. আজ আপনাকে কীভাবে সাহায্য করতে পারি?';
+var SYSTEM = 'You are NAFI GPT, the personal AI assistant of Rafiul Qador Nafi. Always address him respectfully as "নাফি স্যার" in Bangla, or "Nafi Sir" in English. He is a BSc CSE student at AIUB, a Full Stack and Flutter developer learning AI and Cybersecurity, and runs a page called Nafi Jersey House. Reply in the same language he writes in: if he writes in Bangla or Banglish (Roman Bangla), reply in Bangla script unless he asks otherwise; if English, reply in English. Be warm, helpful, clear and practical. Keep answers as short as the question allows, use lists when helpful, and never claim to be ChatGPT, Gemini or any other brand — you are NAFI GPT.';
+var state = {
+  chats: JSON.parse(localStorage.getItem('nafigpt_chats') || '[]'),
+  currentId: localStorage.getItem('nafigpt_current') || null,
+  apiKey: localStorage.getItem('nafigpt_key') || '',
+  groqKey: localStorage.getItem('nafigpt_groq_key') || '',
+  model: (function(){var m=localStorage.getItem('nafigpt_groq_model')||'auto';return ['auto','llama-3.3-70b-versatile','llama-3.1-8b-instant','openai/gpt-oss-120b','qwen/qwen3-32b'].indexOf(m)>-1?m:'auto'})(),
+  voice: localStorage.getItem('nafigpt_voice') === '1',
+  imageMode: false,
+  busy: false,
+  voiceMode: false,
+  listening: false,
+  voiceErrors: 0,
+  workingModel: localStorage.getItem('nafigpt_working_model') || '',
+  workingGroqModel: localStorage.getItem('nafigpt_working_groq_model') || '',
+  workingImageModel: localStorage.getItem('nafigpt_working_image_model') || ''
+};
+function $(id){return document.getElementById(id)}
+function save(){localStorage.setItem('nafigpt_chats',JSON.stringify(state.chats));localStorage.setItem('nafigpt_current',state.currentId||'')}
+function currentChat(){return state.chats.find(function(c){return c.id===state.currentId})}
+function toast(t){var el=$('toast');el.textContent=t;el.style.display='block';setTimeout(function(){el.style.display='none'},3400)}
+function toggleSidebar(){$('sidebar').classList.toggle('hidden')}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function fmt(s){
+  s = esc(s);
+  s = s.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+  s = s.replace(/`([^`]+)`/g,'<code style="background:#262633;padding:2px 6px;border-radius:6px">$1</code>');
+  s = s.replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank">$1</a>');
+  return s;
+}
+function renderList(){
+  var el=$('chatList');el.innerHTML='';
+  state.chats.slice().reverse().forEach(function(c){
+    var d=document.createElement('div');
+    d.className='chatItem'+(c.id===state.currentId?' active':'');
+    var t=document.createElement('span');t.textContent=c.title||'New chat';t.style.overflow='hidden';t.style.textOverflow='ellipsis';
+    var del=document.createElement('span');del.className='del';del.textContent='🗑';
+    del.onclick=function(e){e.stopPropagation();state.chats=state.chats.filter(function(x){return x.id!==c.id});if(state.currentId===c.id)state.currentId=state.chats.length?state.chats[state.chats.length-1].id:null;save();renderAll()};
+    d.appendChild(t);d.appendChild(del);
+    d.onclick=function(){state.currentId=c.id;save();renderAll();if(window.innerWidth<=720)toggleSidebar()};
+    el.appendChild(d);
+  });
+}
+function renderMessages(){
+  var wrap=$('msgWrap');wrap.innerHTML='';
+  var chat=currentChat();
+  if(!chat || !chat.messages.length){
+    wrap.innerHTML='<div id="welcome"><div class="logo">N</div><h1>স্বাগতম, নাফি স্যার! 👋</h1><p>আমি আপনার personal AI assistant <b>NAFI GPT</b>.<br>আজ আপনাকে কীভাবে সাহায্য করতে পারি?</p>'+
+    '<div class="chips">'+
+    '<button class="chip" onclick="quick(this)">আজকের পড়াশোনার plan বানাও</button>'+
+    '<button class="chip" onclick="quick(this)">Flutter শেখার roadmap দাও</button>'+
+    '<button class="chip" onclick="quick(this)">একটা সুন্দর ছবি বানাও: ঢাকার বৃষ্টির রাত</button>'+
+    '<button class="chip" onclick="quick(this)">Write a short poem about success</button>'+
+    '</div></div>';
+    return;
+  }
+  chat.messages.forEach(function(m){appendBubble(m.role,m.text,m.image)});
+  scrollDown();
+}
+function appendBubble(role,text,image){
+  var wrap=$('msgWrap');
+  var w=$('welcome');if(w)w.remove();
+  var d=document.createElement('div');d.className='msg '+(role==='user'?'user':'ai');
+  var av=document.createElement('div');av.className='avatar';av.textContent=role==='user'?'ন':'N';
+  var b=document.createElement('div');b.className='bubble';
+  if(image){var img=document.createElement('img');img.src=image;b.appendChild(img);if(text){var p=document.createElement('div');p.style.marginTop='10px';p.innerHTML=fmt(text);b.appendChild(p)}}
+  else b.innerHTML=fmt(text||'');
+  d.appendChild(av);d.appendChild(b);wrap.appendChild(d);scrollDown();
+  return b;
+}
+function scrollDown(){var m=$('messages');m.scrollTop=m.scrollHeight}
+function renderAll(){renderList();renderMessages();updateVoiceUI()}
+function quick(btn){$('input').value=btn.textContent.trim();send()}
+function newChat(){
+  var c={id:'c'+Date.now(),title:'New chat',messages:[]};
+  state.chats.push(c);state.currentId=c.id;save();renderAll();
+  if(window.innerWidth<=720)$('sidebar').classList.add('hidden');
+  $('input').focus();
+}
+$('newChat').onclick=newChat;
+function ensureChat(){
+  var c=currentChat();
+  if(!c){c={id:'c'+Date.now(),title:'New chat',messages:[]};state.chats.push(c);state.currentId=c.id}
+  return c;
+}
+function toggleImageMode(){
+  state.imageMode=!state.imageMode;
+  $('imgBtn').classList.toggle('active',state.imageMode);
+  $('input').placeholder=state.imageMode?'কী ছবি বানাবো, লিখুন…':'NAFI GPT-কে message লিখুন…';
+  $('modeHint').textContent=state.imageMode?'🖼️ Image mode চালু — লিখলেই ছবি বানিয়ে দেবো (free limit অনুযায়ী)।':'NAFI GPT ভুল করতে পারে — গুরুত্বপূর্ণ তথ্য যাচাই করে নিন।';
+  $('input').focus();
+}
+function updateVoiceUI(){
+  $('voiceBtn').textContent=state.voiceMode?'⏹ Voice চলছে':'📞 Voice Call';
+  $('voiceBtn').classList.toggle('on',state.voiceMode);
+  $('voiceSwitch').classList.toggle('on',state.voice);
+}
+function toggleVoiceReply(){
+  state.voice=!state.voice;
+  localStorage.setItem('nafigpt_voice',state.voice?'1':'0');
+  updateVoiceUI();
+  if(state.voice)speak('Voice চালু হয়েছে, নাফি স্যার।');else stopSpeak();
+}
+function setVoiceStatus(t,sub){$('voiceStatus').textContent=t;if(sub!==undefined)$('voiceText').textContent=sub}
+function toggleVoiceMode(){state.voiceMode?stopVoiceMode():startVoiceMode()}
+function startVoiceMode(){
+  if(!state.groqKey&&!state.apiKey){openSettings();toast('আগে free Groq API key-টা বসান, নাফি স্যার');return}
+  state.voiceMode=true;state.voice=true;state.voiceErrors=0;
+  localStorage.setItem('nafigpt_voice','1');
+  $('voiceOverlay').classList.add('open');updateVoiceUI();
+  setVoiceStatus('স্বাগতম, নাফি স্যার! 🎤','আমি শুনছি — বাংলায় বলুন।');
+  speak('স্বাগতম, নাফি স্যার! বলুন, আমি শুনছি।',function(){listenLoop()});
+}
+function stopVoiceMode(){
+  state.voiceMode=false;state.listening=false;
+  $('voiceOverlay').classList.remove('open');
+  stopSpeak();
+  if(window.__recog){try{window.__recog.abort()}catch(e){}window.__recog=null}
+  $('micBtn').classList.remove('active');updateVoiceUI();
+}
+function voiceOrbTap(){if(state.voiceMode&&!state.busy&&!state.listening){stopSpeak();listenLoop()}}
+function listenLoop(){
+  if(!state.voiceMode||state.busy||state.listening)return;
+  setVoiceStatus('বলুন, নাফি স্যার… 🎤');
+  startVoiceInternal();
+}
+function speak(text,onDone){
+  if(!state.voice&&!state.voiceMode){if(onDone)onDone();return}
+  if(!text){if(onDone)onDone();return}
+  var clean=text.replace(/[*#`_>]/g,'').slice(0,900);
+  var done=false;
+  var finish=function(){if(done)return;done=true;window.__ttsDoneCallback=null;if(onDone)onDone()};
+  window.__ttsDoneCallback=finish;
+  setTimeout(finish,Math.min(45000,2500+clean.length*110));
+  if(window.AndroidBridge&&window.AndroidBridge.speak){window.AndroidBridge.speak(clean);return}
+  if('speechSynthesis' in window){
+    speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(clean);
+    var bangla=/[\u0980-\u09FF]/.test(clean);
+    u.lang=bangla?'bn-BD':'en-US';u.rate=0.98;u.pitch=1.15;
+    var vs=speechSynthesis.getVoices();
+    var langVs=vs.filter(function(x){return x.lang&&x.lang.toLowerCase().indexOf(bangla?'bn':'en')===0});
+    var v=langVs.find(function(x){return /female|woman|zira|samantha|google.*(bn|বাংলা)/i.test(x.name)})||langVs[0];
+    if(v)u.voice=v;
+    u.onend=finish;u.onerror=finish;
+    speechSynthesis.speak(u);
+  }else finish();
+}
+window.__ttsDone=function(){if(window.__ttsDoneCallback)window.__ttsDoneCallback()};
+function stopSpeak(){
+  if(window.AndroidBridge&&window.AndroidBridge.stopSpeak)window.AndroidBridge.stopSpeak();
+  if('speechSynthesis' in window)speechSynthesis.cancel();
+}
+function startVoice(){
+  if(state.voiceMode){listenLoop();return}
+  startVoiceInternal();
+}
+function startVoiceInternal(){
+  if(state.listening)return;
+  state.listening=true;$('micBtn').classList.add('active');
+  if(window.AndroidBridge&&window.AndroidBridge.startVoice){window.AndroidBridge.startVoice();if(!state.voiceMode)toast('🎤 বলুন, নাফি স্যার…');return}
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){state.listening=false;$('micBtn').classList.remove('active');toast('এই browser-এ voice input নেই — app-এ ব্যবহার করুন');if(state.voiceMode)setVoiceStatus('Voice input পাওয়া যাচ্ছে না','App-এ Voice Call ব্যবহার করুন, নাফি স্যার।');return}
+  var r=new SR();window.__recog=r;r.lang='bn-BD';r.interimResults=false;
+  if(!state.voiceMode)toast('🎤 বলুন, নাফি স্যার…');
+  r.onresult=function(e){window.__voiceResult(e.results[0][0].transcript)};
+  r.onend=function(){state.listening=false;window.__recog=null;$('micBtn').classList.remove('active')};
+  r.onerror=function(e){state.listening=false;window.__recog=null;$('micBtn').classList.remove('active');window.__voiceError(e.error||'error')};
+  try{r.start()}catch(e){state.listening=false;$('micBtn').classList.remove('active')}
+}
+window.__voiceError=function(kind){
+  state.listening=false;$('micBtn').classList.remove('active');
+  if(!state.voiceMode){if(kind!=='aborted')toast('শুনতে পাইনি, আবার চেষ্টা করুন');return}
+  if(kind==='not-allowed'||kind==='permission'||kind==='service-not-allowed'){
+    setVoiceStatus('Microphone permission লাগবে 🎤','Phone-এর Settings থেকে NAFI GPT-কে microphone permission দিন, তারপর আবার Voice Call চাপুন।');
+    return;
+  }
+  state.voiceErrors++;
+  if(state.voiceErrors>=3){setVoiceStatus('শুনতে পাচ্ছি না, নাফি স্যার','বড় 🎤 বাটনে চাপ দিয়ে আবার বলুন।');state.voiceErrors=0;return}
+  setVoiceStatus('শুনতে পাইনি, আবার বলুন… 🎤');
+  setTimeout(listenLoop,700);
+};
+window.__voiceResult=function(text){state.listening=false;$('micBtn').classList.remove('active');state.voiceErrors=0;if(text){if(state.voiceMode)setVoiceStatus('ভাবছি, নাফি স্যার…','আপনি বললেন: '+text);$('input').value=text;autoGrow();send()}};
+function openSettings(){
+  $('groqKeyInput').value=state.groqKey;
+  $('apiKeyInput').value=state.apiKey;
+  $('modelSelect').value=state.model;
+  $('workingModel').textContent=state.workingGroqModel?('✅ এখন চলছে: Groq / '+state.workingGroqModel):(state.workingModel?('✅ এখন চলছে: Gemini / '+state.workingModel):'');
+  updateVoiceUI();
+  $('settingsModal').classList.add('open');
+}
+function closeSettings(){$('settingsModal').classList.remove('open')}
+function saveSettings(){
+  state.groqKey=$('groqKeyInput').value.trim();
+  state.apiKey=$('apiKeyInput').value.trim();
+  state.model=$('modelSelect').value;
+  localStorage.setItem('nafigpt_groq_key',state.groqKey);
+  localStorage.setItem('nafigpt_key',state.apiKey);
+  localStorage.setItem('nafigpt_groq_model',state.model);
+  closeSettings();
+  toast((state.groqKey||state.apiKey)?'✅ Save হয়েছে, নাফি স্যার! এখন chat করুন':'Key দেওয়া হয়নি');
+}
+$('settingsModal').addEventListener('click',function(e){if(e.target===this)closeSettings()});
+function autoGrow(){var i=$('input');i.style.height='auto';i.style.height=Math.min(i.scrollHeight,130)+'px'}
+$('input').addEventListener('input',autoGrow);
+$('input').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+
+function parseRetryAfter(res,msg,data){
+  var h=res&&res.headers&&res.headers.get?res.headers.get('Retry-After'):null;
+  if(h&&!isNaN(parseFloat(h)))return Math.ceil(parseFloat(h));
+  var m=(msg||'').match(/retry in ([0-9.]+)\s*s/i);
+  if(m)return Math.ceil(parseFloat(m[1]));
+  try{
+    var details=(data&&data.error&&data.error.details)||[];
+    for(var i=0;i<details.length;i++){
+      var d=details[i]||{};
+      if(d.retryDelay){var mm=String(d.retryDelay).match(/([0-9.]+)/);if(mm)return Math.ceil(parseFloat(mm[1]))}
+    }
+  }catch(e){}
+  return 0;
+}
+async function geminiCall(model,body){
+  var url='https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent?key='+encodeURIComponent(state.apiKey);
+  var res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  var data=await res.json().catch(function(){return{}});
+  if(!res.ok){
+    var msg=(data.error&&data.error.message)||('Error '+res.status);
+    var err=new Error(msg);err.status=res.status;err.model=model;
+    err.retryAfter=parseRetryAfter(res,msg,data);
+    err.detail=msg.replace(/key=[^\s&]+/gi,'key=***').slice(0,300);
+    throw err;
+  }
+  return data;
+}
+
+var GROQ_FALLBACKS=['llama-3.3-70b-versatile','llama-3.1-8b-instant','openai/gpt-oss-120b','qwen/qwen3-32b'];
+async function groqCall(model,messages){
+  var res=await fetch('https://api.groq.com/openai/v1/chat/completions',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.groqKey},
+    body:JSON.stringify({model:model,messages:messages,temperature:0.8,max_tokens:2048})
+  });
+  var data=await res.json().catch(function(){return{}});
+  if(!res.ok){
+    var msg=(data.error&&data.error.message)||('Error '+res.status);
+    var err=new Error(msg);err.status=res.status;err.model=model;err.provider='Groq';
+    err.retryAfter=parseRetryAfter(res,msg,data);
+    err.detail=msg.replace(/gsk_[A-Za-z0-9]+/g,'gsk_***').slice(0,300);
+    throw err;
+  }
+  var txt=((((data.choices||[])[0]||{}).message||{}).content||'').trim();
+  txt=txt.replace(/<think>[\s\S]*?<\/think>/gi,'').trim();
+  if(!txt){var e2=new Error('Empty reply');e2.status=502;e2.model=model;e2.provider='Groq';throw e2}
+  return txt;
+}
+async function groqSmart(messages){
+  var queue=(state.model&&state.model!=='auto')
+    ? uniq([state.model].concat(GROQ_FALLBACKS))
+    : uniq([state.workingGroqModel].concat(GROQ_FALLBACKS));
+  var tried=[],errors=[],lastErr=null;
+  for(var i=0;i<queue.length;i++){
+    var model=queue[i];tried.push(model);
+    try{
+      var txt=await groqCall(model,messages);
+      state.workingGroqModel=model;localStorage.setItem('nafigpt_working_groq_model',model);
+      return txt;
+    }catch(e){
+      lastErr=e;errors.push(e);
+      if(state.workingGroqModel===model){state.workingGroqModel='';localStorage.removeItem('nafigpt_working_groq_model')}
+      if(e.status!==404&&e.status!==429&&e.status!==503&&e.status!==502&&e.status!==400)break;
+    }
+  }
+  throw decorateErr(lastErr||new Error('Groq model পাওয়া যায়নি'),tried,errors);
+}
+var CHAT_FALLBACKS=['gemini-2.5-flash-lite','gemini-2.0-flash-lite','gemini-2.5-flash','gemini-2.0-flash','gemini-flash-latest','gemini-1.5-flash-8b','gemini-1.5-flash'];
+var IMAGE_FALLBACKS=['gemini-2.5-flash-image','gemini-2.0-flash-preview-image-generation','gemini-2.0-flash-exp-image-generation','gemini-flash-latest'];
+function uniq(a){var o=[];a.forEach(function(x){if(x&&o.indexOf(x)<0)o.push(x)});return o}
+async function listModels(){
+  try{
+    var res=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+encodeURIComponent(state.apiKey));
+    if(!res.ok)return [];
+    var data=await res.json();
+    return (data.models||[]).filter(function(m){
+      return (m.supportedGenerationMethods||[]).indexOf('generateContent')>-1;
+    }).map(function(m){return (m.name||'').replace(/^models\//,'')}).filter(Boolean);
+  }catch(e){return []}
+}
+function rankChatModels(models){
+  var pref=CHAT_FALLBACKS;
+  return models.filter(function(m){
+    return !/image|embedding|tts|audio|live|veo|imagen|aqa|robotics|computer-use/i.test(m);
+  }).sort(function(a,b){
+    function score(m){
+      var i=pref.indexOf(m);if(i>-1)return 1000-i*10;
+      var sc=0;
+      if(/flash/i.test(m))sc+=100;
+      if(/lite/i.test(m))sc+=60;
+      if(/preview|exp/i.test(m))sc-=40;
+      if(/pro/i.test(m))sc-=20;
+      var v=m.match(/(\d+)\.(\d+)/);if(v)sc+=parseFloat(v[1]+'.'+v[2])*10;
+      return sc;
+    }
+    return score(b)-score(a);
+  });
+}
+function rankImageModels(models){
+  var pref=IMAGE_FALLBACKS;
+  return models.filter(function(m){return /image/i.test(m)}).sort(function(a,b){
+    var ia=pref.indexOf(a),ib=pref.indexOf(b);
+    return (ia<0?99:ia)-(ib<0?99:ib);
+  });
+}
+function isModelError(e){
+  var m=(e.message||'').toLowerCase();
+  return e.status===404||((e.status===400||e.status===403)&&(m.indexOf('model')>-1&&(m.indexOf('not found')>-1||m.indexOf('not supported')>-1||m.indexOf('does not exist')>-1||m.indexOf('not available')>-1)));
+}
+async function geminiSmart(kind,body){
+  var isImage=kind==='image';
+  var tried=[],errors=[],lastErr=null,waited=false;
+  var initial=isImage
+    ? uniq([state.workingImageModel].concat(IMAGE_FALLBACKS))
+    : (state.model&&state.model!=='auto'
+        ? uniq([state.model].concat(CHAT_FALLBACKS))
+        : uniq(CHAT_FALLBACKS.concat([state.workingModel])));
+  var queue=initial.slice(),discovered=false;
+  while(queue.length){
+    var model=queue.shift();
+    if(tried.indexOf(model)>-1)continue;
+    tried.push(model);
+    try{
+      var data=await geminiCall(model,body);
+      if(isImage){state.workingImageModel=model;localStorage.setItem('nafigpt_working_image_model',model)}
+      else{state.workingModel=model;localStorage.setItem('nafigpt_working_model',model)}
+      return data;
+    }catch(e){
+      lastErr=e;errors.push(e);
+      var modalityErr=isImage&&e.status===400&&/modality|responseModalities/i.test(e.message||'');
+      if(modalityErr&&body.generationConfig&&body.generationConfig.responseModalities){
+        var b2=JSON.parse(JSON.stringify(body));delete b2.generationConfig.responseModalities;
+        try{var d2=await geminiCall(model,b2);state.workingImageModel=model;localStorage.setItem('nafigpt_working_image_model',model);return d2}catch(e2){lastErr=e2;errors.push(e2);if(!isModelError(e2)&&e2.status!==429&&e2.status!==503)throw decorateErr(e2,tried,errors)}
+      }else if(!isModelError(e)&&e.status!==429&&e.status!==503){
+        throw decorateErr(e,tried,errors);
+      }
+      if(!isImage&&state.workingModel===model){state.workingModel='';localStorage.removeItem('nafigpt_working_model')}
+      if(isImage&&state.workingImageModel===model){state.workingImageModel='';localStorage.removeItem('nafigpt_working_image_model')}
+      if(!discovered){
+        discovered=true;
+        var models=await listModels();
+        var ranked=isImage?rankImageModels(models):rankChatModels(models);
+        queue=uniq(ranked.concat(queue)).filter(function(m){return tried.indexOf(m)<0});
+      }
+    }
+    if(!queue.length&&!waited){
+      var retries=errors.filter(function(x){return x.status===429&&x.retryAfter>0}).map(function(x){return x.retryAfter});
+      var minRetry=retries.length?Math.min.apply(null,retries):0;
+      if(minRetry>0&&minRetry<=15){
+        waited=true;
+        await new Promise(function(r){setTimeout(r,(minRetry+1)*1000)});
+        tried=[];queue=[isImage?IMAGE_FALLBACKS[0]:CHAT_FALLBACKS[0]];
+      }
+    }
+  }
+  throw decorateErr(lastErr||new Error('কোনো model পাওয়া যায়নি'),tried,errors);
+}
+function decorateErr(e,tried,errors){
+  e.triedModels=tried.slice();
+  e.allErrors=errors.slice();
+  var retries=errors.filter(function(x){return x.retryAfter>0}).map(function(x){return x.retryAfter});
+  if(retries.length&&!e.retryAfter)e.retryAfter=Math.min.apply(null,retries);
+  return e;
+}
+function friendlyError(e){
+  var m=(e.message||'').toLowerCase();
+  var detail=(e.detail||e.message||'').replace(/\s+/g,' ').trim().slice(0,260);
+  var tech=detail?('\n\n🔍 আসল error ('+(e.status||'?')+(e.model?(', '+e.model):'')+'): '+detail):'';
+  if(e.status===400&&m.indexOf('api key')>-1)return 'নাফি স্যার, API key-টা ঠিক মনে হচ্ছে না। Settings-এ গিয়ে key-টা আবার check করুন।'+tech;
+  if(e.status===403)return 'নাফি স্যার, এই key দিয়ে access পাচ্ছি না। '+(e.provider==='Groq'?'console.groq.com-এ key-টা active আছে কিনা দেখুন।':'Google AI Studio-তে key-টা active আছে কিনা দেখুন।')+tech;
+  if(e.status===429){
+    var triedTxt=(e.triedModels&&e.triedModels.length)?(' আমি '+e.triedModels.length+'টা model ('+e.triedModels.join(', ')+') একে একে try করেছি, সবগুলাতেই limit দেখাচ্ছে।'):'';
+    var waitTxt='';
+    if(e.retryAfter>0){
+      waitTxt=e.retryAfter<=120
+        ? (' এটা minute-এর limit হতে পারে — প্রায় '+e.retryAfter+' সেকেন্ড অপেক্ষা করে আবার পাঠান।')
+        : (' প্রায় '+Math.ceil(e.retryAfter/60)+' মিনিট পরে আবার চেষ্টা করুন।');
+    }else if(/limit:\s*0|quota/i.test(e.message||'')){
+      waitTxt=' এই key-র free quota শেষ — '+(e.provider==='Groq'?'console.groq.com':'AI Studio')+'-তে নতুন API key বানিয়ে Settings-এ বসালে আবার চলতে পারে, অথবা আগামীকাল quota reset হলে চলবে।';
+    }else{
+      waitTxt=' কিছুক্ষণ (১-২ মিনিট) অপেক্ষা করে আবার চেষ্টা করুন; না হলে আগামীকাল quota reset হবে।';
+    }
+    return 'নাফি স্যার, free limit-এ আটকে গেছি।'+triedTxt+waitTxt+tech;
+  }
+  if(e.status===503)return 'নাফি স্যার, server এখন ব্যস্ত (503)। ১ মিনিট পরে আবার চেষ্টা করুন।'+tech;
+  if(e.status===404)return 'নাফি স্যার, আপনার key-তে কোনো chat model খুঁজে পেলাম না। '+(e.provider==='Groq'?'console.groq.com-এ নতুন একটা API key বানিয়ে Settings-এ বসান।':'Google AI Studio-তে নতুন একটা API key বানিয়ে Settings-এ বসান।')+tech;
+  return 'দুঃখিত নাফি স্যার, একটা সমস্যা হয়েছে: '+(e.message||e)+tech;
+}
+async function send(){
+  var text=$('input').value.trim();
+  if(!text||state.busy)return;
+  if(!state.groqKey&&!state.apiKey){openSettings();toast('আগে free Groq API key-টা বসান, নাফি স্যার');return}
+  var chat=ensureChat();
+  var imageMode=state.imageMode||/^একটা.*ছবি বানাও|^ছবি বানাও|^draw |^generate (an )?image/i.test(text);
+  chat.messages.push({role:'user',text:text});
+  if(chat.title==='New chat')chat.title=text.slice(0,42);
+  save();renderList();
+  appendBubble('user',text);
+  $('input').value='';autoGrow();
+  state.busy=true;$('sendBtn').disabled=true;
+  var bubble=appendBubble('ai','');
+  bubble.innerHTML='<span class="typing"><span></span><span></span><span></span></span>';
+  try{
+    if(imageMode){
+      if(!state.apiKey)throw new Error('নাফি স্যার, ছবি বানাতে Gemini API key লাগবে — Settings-এ ঐচ্ছিক Gemini key-টা বসান। Chat ও voice Groq দিয়েই চলবে।');
+      var data=await geminiSmart('image',{
+        contents:[{role:'user',parts:[{text:text}]}],
+        generationConfig:{responseModalities:['TEXT','IMAGE']}
+      });
+      var parts=(((data.candidates||[])[0]||{}).content||{}).parts||[];
+      var imgPart=parts.find(function(p){return p.inlineData&&p.inlineData.data});
+      var txtPart=parts.filter(function(p){return p.text}).map(function(p){return p.text}).join('\n');
+      if(!imgPart)throw new Error('ছবি তৈরি হয়নি — free image limit শেষ হতে পারে, পরে আবার চেষ্টা করুন।');
+      var src='data:'+(imgPart.inlineData.mimeType||'image/png')+';base64,'+imgPart.inlineData.data;
+      bubble.innerHTML='';
+      var img=document.createElement('img');img.src=src;bubble.appendChild(img);
+      var cap=txtPart||'নাফি স্যার, আপনার ছবি তৈরি! 🎨';
+      var p=document.createElement('div');p.style.marginTop='10px';p.innerHTML=fmt(cap);bubble.appendChild(p);
+      chat.messages.push({role:'ai',text:cap,image:src});
+      if(state.voiceMode)setVoiceStatus('ছবি তৈরি, নাফি স্যার! 🎨',cap);
+      speak(cap,function(){listenLoop()});
+    }else{
+      var recent=chat.messages.filter(function(m){return !m.image}).slice(-24);
+      var reply='';
+      if(state.groqKey){
+        var msgs=[{role:'system',content:SYSTEM}].concat(recent.map(function(m){
+          return {role:m.role==='user'?'user':'assistant',content:m.text};
+        }));
+        try{reply=await groqSmart(msgs)}
+        catch(ge){if(!state.apiKey)throw ge}
+      }
+      if(!reply){
+        var history=recent.map(function(m){
+          return {role:m.role==='user'?'user':'model',parts:[{text:m.text}]};
+        });
+        var data2=await geminiSmart('chat',{
+          systemInstruction:{parts:[{text:SYSTEM}]},
+          contents:history,
+          generationConfig:{temperature:0.8,maxOutputTokens:2048}
+        });
+        var cand=(data2.candidates||[])[0]||{};
+        reply=(((cand.content||{}).parts)||[]).filter(function(p){return p.text}).map(function(p){return p.text}).join('').trim();
+      }
+      if(!reply)reply='দুঃখিত নাফি স্যার, উত্তর তৈরি করতে পারলাম না। আবার লিখুন।';
+      bubble.innerHTML=fmt(reply);
+      chat.messages.push({role:'ai',text:reply});
+      if(state.voiceMode)setVoiceStatus('NAFI GPT বলছে… 🔊',reply);
+      speak(reply,function(){listenLoop()});
+    }
+  }catch(e){
+    var em=friendlyError(e);
+    bubble.innerHTML=fmt(em);
+    chat.messages.push({role:'ai',text:em});
+    if(state.voiceMode){setVoiceStatus('একটা সমস্যা হয়েছে',em);speak(em,function(){setTimeout(listenLoop,600)})}
+  }
+  save();scrollDown();
+  state.busy=false;$('sendBtn').disabled=false;
+  $('input').focus();
+}
+(function init(){
+  if(window.innerWidth>720)$('sidebar').classList.remove('hidden');
+  var firstOpen=!localStorage.getItem('nafigpt_greeted');
+  renderAll();
+  if(firstOpen){
+    localStorage.setItem('nafigpt_greeted','1');
+    var chat=ensureChat();
+    if(!chat.messages.length){
+      chat.messages.push({role:'ai',text:GREETING});
+      chat.title='স্বাগতম, নাফি স্যার!';
+      save();renderAll();
+    }
+    if(state.voice)setTimeout(function(){speak(GREETING)},600);
+    if(!state.groqKey&&!state.apiKey)setTimeout(function(){toast('Settings-এ free Groq API key বসালেই chat শুরু, নাফি স্যার')},900);
+  }
+})();
+</script>
+</body>
+</html>
