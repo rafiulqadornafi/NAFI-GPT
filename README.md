@@ -1,6 +1,6 @@
 # NAFI GPT
 
-NAFI GPT is a personal AI assistant built by **Rafiul Qador Nafi**, available as an Android app and a single-file website. It greets its owner with "স্বাগতম, নাফি স্যার!" and chats in Bangla, English and Banglish.
+NAFI GPT is a personal AI assistant built by **Rafiul Qador Nafi**, available as an Android app and a website, so it can be used on both phone and laptop. Live website: https://nafi-gpt.vercel.app. It greets its owner with "স্বাগতম, নাফি স্যার!" and chats in Bangla, English and Banglish.
 
 ## Features
 
@@ -8,6 +8,9 @@ NAFI GPT is a personal AI assistant built by **Rafiul Qador Nafi**, available as
 - Bangla / English / Banglish chat with conversation context
 - **Voice Call mode** — talk by voice, get spoken replies in a continuous loop
 - Voice input and voice reply toggle
+- **Offline mode (v1.4)** — works without internet or API key for everyday chat, time/date, calculations, notes/reminders, study concepts and voice replies, with an Online/Offline indicator
+- **Offline code generation** — Python, JavaScript, Java, C and HTML/CSS snippets such as calculator, prime check, factorial, fibonacci, sorting, login form and simple webpage
+- **Image and file attach (📎)** — send images for preview and online vision answers, or text/code files that are read locally and can be discussed in chat
 - Image generation mode (optional Gemini key)
 - API keys stay only on your device (browser/app local storage), never in the code
 
@@ -27,7 +30,7 @@ For image generation, add a Gemini API key from [Google AI Studio](https://aistu
 
 ## Run the Website
 
-Open `index.html` in any browser, or deploy it to any static host such as Vercel or GitHub Pages.
+Use the live website at https://nafi-gpt.vercel.app on laptop or phone, or open `index.html` in any browser — the single file also works offline with no external scripts.
 
 ## Build the Android App
 

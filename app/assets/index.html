@@ -39,6 +39,13 @@ header .spacer{flex:1}
 .msg.user .bubble{background:var(--user);border-bottom-right-radius:6px}
 .msg.ai .bubble{background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:6px}
 .bubble img{max-width:100%;border-radius:12px;display:block}
+.modeBadge{font-size:11px;padding:3px 9px;border-radius:12px;margin-left:8px;vertical-align:middle;white-space:nowrap}
+.modeBadge.on{background:#064e3b;color:#6ee7b7}
+.modeBadge.off{background:#451a03;color:#fcd34d}
+.bubble pre{background:#111118;border:1px solid var(--line);border-radius:10px;padding:12px;overflow-x:auto;font-size:13px;line-height:1.55;white-space:pre}
+#attachBar{display:none;align-items:center;gap:10px;padding:8px 12px;margin-bottom:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:14px}
+#attachBar img{width:44px;height:44px;object-fit:cover;border-radius:8px}
+#attachBar button{margin-left:auto;background:none;border:none;color:#f87171;font-size:18px;cursor:pointer}
 .bubble a{color:var(--accent2)}
 .typing span{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--muted);margin-right:4px;animation:blink 1.2s infinite}
 .typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
@@ -95,19 +102,21 @@ header .spacer{flex:1}
 <div id="main">
   <header>
     <button onclick="toggleSidebar()" aria-label="Menu">☰</button>
-    <div><div class="title">NAFI GPT</div><div class="sub">নাফি স্যারের personal assistant</div></div>
+    <div><div class="title">NAFI GPT</div><div class="sub">নাফি স্যারের personal assistant<span id="modeBadge" class="modeBadge off">🟡 Offline</span></div></div>
     <div class="spacer"></div>
     <button id="voiceBtn" onclick="toggleVoiceMode()">📞 Voice Call</button>
     <button onclick="openSettings()" aria-label="Settings">⚙️</button>
   </header>
   <div id="messages"><div class="wrap" id="msgWrap"></div></div>
   <div id="composer">
-    <div class="wrap">
+    <div class="wrap" style="flex-direction:column;align-items:stretch"><div id="attachBar"></div><div style="display:flex;gap:8px;align-items:flex-end">
+      <button class="cbtn" id="attachBtn" title="ছবি বা file পাঠান" onclick="document.getElementById('fileInput').click()">📎</button>
+      <input type="file" id="fileInput" accept="image/*,.txt,.py,.js,.java,.html,.css,.c,.cpp,.md,.json,.pdf" style="display:none" onchange="handleAttach(this)">
       <button class="cbtn" id="imgBtn" title="Image generate" onclick="toggleImageMode()">🖼️</button>
       <textarea id="input" rows="1" placeholder="NAFI GPT-কে message লিখুন…"></textarea>
       <button class="cbtn" id="micBtn" title="Voice input" onclick="startVoice()">🎤</button>
       <button class="cbtn" id="sendBtn" title="Send" onclick="send()">➤</button>
-    </div>
+    </div></div>
     <div class="hint" id="modeHint">NAFI GPT ভুল করতে পারে — গুরুত্বপূর্ণ তথ্য যাচাই করে নিন।</div>
   </div>
 </div>
@@ -115,7 +124,7 @@ header .spacer{flex:1}
 <div class="modal" id="settingsModal">
   <div class="card">
     <h2>⚙️ Settings</h2>
-    <p>আপনার নিজের free <b>Groq API key</b> একবার বসালেই NAFI GPT চলবে। Key শুধু এই device-এই থাকে, কোথাও পাঠানো হয় না।</p>
+    <p>NAFI GPT <b>offline-এও চলে</b> — হিসাব, note, code template আর basic chat-এর জন্য key লাগবে না। বড় প্রশ্নের online উত্তরের জন্য নিজের free <b>Groq API key</b> বসান। Key শুধু এই device-এই থাকে, কোথাও পাঠানো হয় না।</p>
     <div class="steps">
       <b>Free Groq API key পাওয়ার নিয়ম:</b><br>
       ১. <a href="https://console.groq.com/keys" target="_blank">console.groq.com</a> খুলুন<br>
@@ -166,7 +175,8 @@ var state = {
   voiceErrors: 0,
   workingModel: localStorage.getItem('nafigpt_working_model') || '',
   workingGroqModel: localStorage.getItem('nafigpt_working_groq_model') || '',
-  workingImageModel: localStorage.getItem('nafigpt_working_image_model') || ''
+  workingImageModel: localStorage.getItem('nafigpt_working_image_model') || '',
+  attachment: null
 };
 function $(id){return document.getElementById(id)}
 function save(){localStorage.setItem('nafigpt_chats',JSON.stringify(state.chats));localStorage.setItem('nafigpt_current',state.currentId||'')}
@@ -176,9 +186,12 @@ function toggleSidebar(){$('sidebar').classList.toggle('hidden')}
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function fmt(s){
   s = esc(s);
+  var blocks=[];
+  s = s.replace(/```[a-z]*\n([\s\S]*?)```/g,function(m,code){blocks.push(code);return '\u0001'+(blocks.length-1)+'\u0001'});
   s = s.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
   s = s.replace(/`([^`]+)`/g,'<code style="background:#262633;padding:2px 6px;border-radius:6px">$1</code>');
   s = s.replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank">$1</a>');
+  s = s.replace(/\u0001(\d+)\u0001/g,function(m,i){return '<pre>'+blocks[Number(i)]+'</pre>'});
   return s;
 }
 function renderList(){
@@ -257,7 +270,6 @@ function toggleVoiceReply(){
 function setVoiceStatus(t,sub){$('voiceStatus').textContent=t;if(sub!==undefined)$('voiceText').textContent=sub}
 function toggleVoiceMode(){state.voiceMode?stopVoiceMode():startVoiceMode()}
 function startVoiceMode(){
-  if(!state.groqKey&&!state.apiKey){openSettings();toast('আগে free Groq API key-টা বসান, নাফি স্যার');return}
   state.voiceMode=true;state.voice=true;state.voiceErrors=0;
   localStorage.setItem('nafigpt_voice','1');
   $('voiceOverlay').classList.add('open');updateVoiceUI();
@@ -351,7 +363,8 @@ function saveSettings(){
   localStorage.setItem('nafigpt_key',state.apiKey);
   localStorage.setItem('nafigpt_groq_model',state.model);
   closeSettings();
-  toast((state.groqKey||state.apiKey)?'✅ Save হয়েছে, নাফি স্যার! এখন chat করুন':'Key দেওয়া হয়নি');
+  updateMode();
+  toast((state.groqKey||state.apiKey)?'✅ Save হয়েছে, নাফি স্যার! এখন chat করুন':'Offline mode-এই চলবে, নাফি স্যার');
 }
 $('settingsModal').addEventListener('click',function(e){if(e.target===this)closeSettings()});
 function autoGrow(){var i=$('input');i.style.height='auto';i.style.height=Math.min(i.scrollHeight,130)+'px'}
@@ -522,6 +535,300 @@ function decorateErr(e,tried,errors){
   if(retries.length&&!e.retryAfter)e.retryAfter=Math.min.apply(null,retries);
   return e;
 }
+function bnToEn(s){return s.replace(/[০-৯]/g,function(d){return '০১২৩৪৫৬৭৮৯'.indexOf(d)})}
+function hasAny(s,arr){for(var i=0;i<arr.length;i++){if(s.indexOf(arr[i])>-1)return true}return false}
+function isOnlineMode(){return navigator.onLine&&(state.groqKey||state.apiKey)}
+function updateMode(){
+  var el=$('modeBadge');if(!el)return;
+  var on=isOnlineMode();
+  el.textContent=on?'🟢 Online':'🟡 Offline';
+  el.className='modeBadge '+(on?'on':'off');
+  var hint=$('modeHint');
+  if(hint&&!state.imageMode)hint.textContent=on?'Online mode: Groq দিয়ে উত্তর দিচ্ছি।':'Offline mode: internet/API key ছাড়াই basic chat, হিসাব, note আর code template চলবে।';
+}
+window.addEventListener('online',updateMode);
+window.addEventListener('offline',updateMode);
+function loadNotes(){try{return JSON.parse(localStorage.getItem('nafigpt_notes')||'[]')}catch(e){return[]}}
+function saveNotes(n){localStorage.setItem('nafigpt_notes',JSON.stringify(n))}
+function evalMathExpr(expr){
+  var tokens=expr.match(/(\d+\.?\d*|\.\d+|[+\-*\/%()^])/g);
+  if(!tokens||tokens.join('')!==expr.replace(/\s/g,''))return null;
+  var pos=0;
+  function peek(){return tokens[pos]}
+  function parseExpr(){
+    var v=parseTerm();
+    while(peek()==='+'||peek()==='-'){var op=tokens[pos++];var r=parseTerm();v=op==='+'?v+r:v-r}
+    return v;
+  }
+  function parseTerm(){
+    var v=parseFactor();
+    while(peek()==='*'||peek()==='/'||peek()==='%'){var op=tokens[pos++];var r=parseFactor();v=op==='*'?v*r:(op==='/'?v/r:v%r)}
+    return v;
+  }
+  function parseFactor(){
+    var v=parseAtom();
+    while(peek()==='^'){pos++;v=Math.pow(v,parseAtom())}
+    return v;
+  }
+  function parseAtom(){
+    var t=tokens[pos++];
+    if(t==='('){var v=parseExpr();if(tokens[pos++]!==')')throw new Error('paren');return v}
+    if(t==='-')return -parseAtom();
+    if(t==='+')return parseAtom();
+    var n=parseFloat(t);
+    if(isNaN(n))throw new Error('num');
+    return n;
+  }
+  try{
+    var result=parseExpr();
+    if(pos!==tokens.length||!isFinite(result))return null;
+    return Math.round(result*1000000)/1000000;
+  }catch(e){return null}
+}
+function tryMath(raw){
+  var s=bnToEn(raw.toLowerCase())
+    .replace(/গুণ|gun/g,'*').replace(/ভাগ|vag/g,'/')
+    .replace(/যোগ|jog/g,'+').replace(/বিয়োগ|biyog/g,'-')
+    .replace(/×/g,'*').replace(/÷/g,'/').replace(/,/g,'');
+  var m=s.match(/[\d][\d\s+\-*\/%()^.]*[\d)]/);
+  if(!m)return null;
+  var expr=m[0].trim();
+  if(!/[+\-*\/%^]/.test(expr))return null;
+  var v=evalMathExpr(expr);
+  if(v===null)return null;
+  return 'নাফি স্যার, হিসাবটা হলো:\n\n'+expr+' = **'+v+'**';
+}
+var OFFLINE_JOKES=[
+  'শিক্ষক: বলো তো, পানিতে লেবু চিপলে কী হয়?\nছাত্র: স্যার, লেবুটা ভিজে যায়! 😄',
+  'কম্পিউটার কেন ঠান্ডা লাগে না?\nকারণ তার অনেক Windows খোলা থাকে! 😄',
+  'ডাক্তার: আপনার চোখের সমস্যা কী?\nরোগী: স্যার, টাকা দেখলেই চোখ বড় হয়ে যায়! 😄',
+  'প্রোগ্রামার কেন অন্ধকারে কাজ করে?\nকারণ light থাকলেই bug আসে! 😄',
+  'মা: পড়তে বসো!\nছেলে: মা, বইটা তো আমাকে পড়তে পারছে না, আমি কেন ওকে পড়বো? 😄'
+];
+var OFFLINE_CONCEPTS=[
+  [['html'],'**HTML** হলো webpage-এর কাঠামো বানানোর ভাষা। Heading, paragraph, image, link, button — এগুলো HTML tag দিয়ে বসানো হয়। যেমন: `<h1>আমার নাম নাফি</h1>`।'],
+  [['css'],'**CSS** দিয়ে webpage সুন্দর করা হয় — রং, font, spacing, layout। HTML হলো কাঠামো, CSS হলো সাজ। যেমন: `h1 { color: teal; }`'],
+  [['javascript','জাভাস্ক্রিপ্ট'],'**JavaScript** webpage-কে জীবন্ত করে — button click, হিসাব, animation, data আনা। Browser-এও চলে, Node.js দিয়ে server-এও চলে।'],
+  [['python','পাইথন'],'**Python** সহজ ভাষা, AI/ML, data science, automation আর backend-এ বেশি ব্যবহার হয়। যেমন: `print("Hello")` লিখলেই output আসে।'],
+  [['flutter'],'**Flutter** Google-এর framework, এক code দিয়ে Android ও iOS app বানানো যায়। ভাষা হলো Dart, আর UI বানানো হয় Widget দিয়ে।'],
+  [['react'],'**React** হলো JavaScript library, component দিয়ে বড় website-এর UI বানাতে ব্যবহার হয়। Facebook বানিয়েছে।'],
+  [['sql','database','ডাটাবেস'],'**Database** হলো তথ্য সাজিয়ে রাখার জায়গা, আর **SQL** দিয়ে সেই তথ্য খোঁজা/যোগ/বদল করা হয়। যেমন: `SELECT * FROM students;`'],
+  [['oop','object oriented'],'**OOP** মানে Object-Oriented Programming — code-কে class আর object আকারে সাজানো। মূল ধারণা: Encapsulation, Inheritance, Polymorphism, Abstraction।'],
+  [['algorithm','অ্যালগরিদম'],'**Algorithm** হলো কোনো সমস্যা সমাধানের ধাপে ধাপে নিয়ম। যেমন রান্নার recipe — input দিলে নির্দিষ্ট ধাপ শেষে output পাওয়া যায়।'],
+  [['data structure'],'**Data Structure** হলো data সাজিয়ে রাখার পদ্ধতি — Array, Linked List, Stack, Queue, Tree, Graph। সঠিক structure নিলে program দ্রুত চলে।'],
+  [['api'],'**API** হলো দুইটা software-এর মধ্যে কথা বলার নিয়ম। যেমন weather app API দিয়ে server থেকে আবহাওয়ার data আনে।'],
+  [['git','github'],'**Git** code-এর version রাখে — কে কখন কী বদলালো। **GitHub** হলো সেই code online-এ রাখা ও share করার জায়গা।'],
+  [['machine learning','ml ','এমএল'],'**Machine Learning** হলো computer-কে data থেকে শেখানো। অনেক উদাহরণ দেখে model নিজে pattern শিখে, তারপর নতুন data-তে prediction দেয়।'],
+  [['artificial intelligence','কৃত্রিম বুদ্ধিমত্তা'],'**AI (Artificial Intelligence)** হলো computer দিয়ে মানুষের মতো বুদ্ধির কাজ করানো — কথা বোঝা, ছবি চেনা, সিদ্ধান্ত নেওয়া। ML হলো AI-এর একটা অংশ।'],
+  [['cybersecurity','সাইবার'],'**Cybersecurity** হলো computer, network আর data-কে hacker-এর আক্রমণ থেকে রক্ষা করা — strong password, encryption, firewall এগুলো এর অংশ।'],
+  [['operating system','os ki'],'**Operating System** (Windows, Android, Linux) হলো computer-এর প্রধান software, যেটা hardware আর app-গুলোর মধ্যে যোগাযোগ করায়।'],
+  [['loop','লুপ'],'**Loop** মানে একই কাজ বারবার করা। যেমন Python-এ: `for i in range(5): print(i)` — 0 থেকে 4 পর্যন্ত ছাপবে।'],
+  [['variable','ভ্যারিয়েবল'],'**Variable** হলো data রাখার বাক্স, যার একটা নাম থাকে। যেমন: `age = 21` — age নামের বাক্সে 21 রাখা হলো।'],
+  [['function','ফাংশন'],'**Function** হলো নাম দেওয়া code-এর টুকরো, যেটা বারবার ডাকা যায়। Input নেয়, কাজ করে, output দেয়।'],
+  [['array','list ki'],'**Array/List** হলো একসাথে অনেক data রাখার তালিকা। যেমন: `marks = [80, 90, 75]` — index দিয়ে প্রতিটা পাওয়া যায়।'],
+  [['recursion'],'**Recursion** হলো function নিজেই নিজেকে ডাকা, ছোট ছোট অংশে ভাগ করে সমস্যা সমাধান করা। থামার শর্ত (base case) অবশ্যই লাগে।'],
+  [['binary','বাইনারি'],'**Binary** হলো 0 আর 1 দিয়ে সংখ্যা লেখার পদ্ধতি, computer এটাই বোঝে। যেমন দশমিক 5 = binary 101।'],
+  [['internet','ইন্টারনেট'],'**Internet** হলো সারা বিশ্বের computer-এর জাল, যেখানে data packet আকারে এক জায়গা থেকে আরেক জায়গায় যায়।'],
+  [['photosynthesis','সালোকসংশ্লেষণ'],'**সালোকসংশ্লেষণ** হলো গাছের খাবার বানানোর প্রক্রিয়া — সূর্যের আলো, পানি আর কার্বন ডাই-অক্সাইড দিয়ে গাছ গ্লুকোজ বানায়, অক্সিজেন ছাড়ে।'],
+  [['gravity','মাধ্যাকর্ষণ'],'**মাধ্যাকর্ষণ** হলো পৃথিবীর টান, যার জন্য সবকিছু নিচে পড়ে। এর মান প্রায় 9.8 m/s²।']
+];
+var CODE_TEMPLATES={
+  python:{
+    hello:'print("Hello, Nafi Sir!")',
+    calculator:'a = float(input("First number: "))\nb = float(input("Second number: "))\nprint("Sum:", a + b)\nprint("Difference:", a - b)\nprint("Product:", a * b)\nprint("Division:", a / b if b != 0 else "Cannot divide by zero")',
+    evenodd:'n = int(input("Enter a number: "))\nif n % 2 == 0:\n    print(n, "is Even")\nelse:\n    print(n, "is Odd")',
+    prime:'n = int(input("Enter a number: "))\nis_prime = n > 1\nfor i in range(2, int(n ** 0.5) + 1):\n    if n % i == 0:\n        is_prime = False\n        break\nprint(n, "is Prime" if is_prime else "is Not Prime")',
+    factorial:'n = int(input("Enter a number: "))\nresult = 1\nfor i in range(1, n + 1):\n    result *= i\nprint("Factorial:", result)',
+    fibonacci:'a, b = 0, 1\nfor i in range(10):\n    print(a, end=" ")\n    a, b = b, a + b',
+    loop:'for i in range(1, 11):\n    print(i)',
+    sum:'numbers = [10, 20, 30, 40, 50]\ntotal = 0\nfor n in numbers:\n    total += n\nprint("Sum:", total)',
+    sort:'numbers = [50, 10, 40, 20, 30]\nnumbers.sort()\nprint(numbers)',
+    function:'def greet(name):\n    return "Hello, " + name + "!"\n\nprint(greet("Nafi Sir"))',
+    class:'class Student:\n    def __init__(self, name, cgpa):\n        self.name = name\n        self.cgpa = cgpa\n\n    def show(self):\n        print(self.name, "- CGPA:", self.cgpa)\n\ns = Student("Rafiul Qador Nafi", 3.75)\ns.show()',
+    file:'with open("note.txt", "w") as f:\n    f.write("Hello from NAFI GPT")\n\nwith open("note.txt", "r") as f:\n    print(f.read())'
+  },
+  javascript:{
+    hello:'console.log("Hello, Nafi Sir!");',
+    calculator:'const a = 20;\nconst b = 5;\nconsole.log("Sum:", a + b);\nconsole.log("Difference:", a - b);\nconsole.log("Product:", a * b);\nconsole.log("Division:", a / b);',
+    evenodd:'const n = 7;\nconsole.log(n % 2 === 0 ? n + " is Even" : n + " is Odd");',
+    prime:'function isPrime(n) {\n  if (n < 2) return false;\n  for (let i = 2; i * i <= n; i++) {\n    if (n % i === 0) return false;\n  }\n  return true;\n}\nconsole.log(isPrime(17));',
+    factorial:'let n = 5;\nlet result = 1;\nfor (let i = 1; i <= n; i++) result *= i;\nconsole.log("Factorial:", result);',
+    fibonacci:'let a = 0, b = 1;\nfor (let i = 0; i < 10; i++) {\n  console.log(a);\n  [a, b] = [b, a + b];\n}',
+    loop:'for (let i = 1; i <= 10; i++) {\n  console.log(i);\n}',
+    sum:'const numbers = [10, 20, 30, 40, 50];\nconst total = numbers.reduce((sum, n) => sum + n, 0);\nconsole.log("Sum:", total);',
+    sort:'const numbers = [50, 10, 40, 20, 30];\nnumbers.sort((a, b) => a - b);\nconsole.log(numbers);',
+    function:'function greet(name) {\n  return "Hello, " + name + "!";\n}\nconsole.log(greet("Nafi Sir"));',
+    class:'class Student {\n  constructor(name, cgpa) {\n    this.name = name;\n    this.cgpa = cgpa;\n  }\n  show() {\n    console.log(this.name + " - CGPA: " + this.cgpa);\n  }\n}\nconst s = new Student("Rafiul Qador Nafi", 3.75);\ns.show();',
+    file:'const fs = require("fs");\nfs.writeFileSync("note.txt", "Hello from NAFI GPT");\nconsole.log(fs.readFileSync("note.txt", "utf8"));'
+  },
+  java:{
+    hello:'public class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello, Nafi Sir!");\n    }\n}',
+    calculator:'public class Main {\n    public static void main(String[] args) {\n        double a = 20, b = 5;\n        System.out.println("Sum: " + (a + b));\n        System.out.println("Difference: " + (a - b));\n        System.out.println("Product: " + (a * b));\n        System.out.println("Division: " + (a / b));\n    }\n}',
+    evenodd:'public class Main {\n    public static void main(String[] args) {\n        int n = 7;\n        System.out.println(n % 2 == 0 ? n + " is Even" : n + " is Odd");\n    }\n}',
+    prime:'public class Main {\n    public static void main(String[] args) {\n        int n = 17;\n        boolean isPrime = n > 1;\n        for (int i = 2; i * i <= n; i++) {\n            if (n % i == 0) { isPrime = false; break; }\n        }\n        System.out.println(n + (isPrime ? " is Prime" : " is Not Prime"));\n    }\n}',
+    factorial:'public class Main {\n    public static void main(String[] args) {\n        int n = 5, result = 1;\n        for (int i = 1; i <= n; i++) result *= i;\n        System.out.println("Factorial: " + result);\n    }\n}',
+    fibonacci:'public class Main {\n    public static void main(String[] args) {\n        int a = 0, b = 1;\n        for (int i = 0; i < 10; i++) {\n            System.out.print(a + " ");\n            int next = a + b;\n            a = b;\n            b = next;\n        }\n    }\n}',
+    loop:'public class Main {\n    public static void main(String[] args) {\n        for (int i = 1; i <= 10; i++) {\n            System.out.println(i);\n        }\n    }\n}',
+    sum:'public class Main {\n    public static void main(String[] args) {\n        int[] numbers = {10, 20, 30, 40, 50};\n        int total = 0;\n        for (int n : numbers) total += n;\n        System.out.println("Sum: " + total);\n    }\n}',
+    sort:'import java.util.Arrays;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[] numbers = {50, 10, 40, 20, 30};\n        Arrays.sort(numbers);\n        System.out.println(Arrays.toString(numbers));\n    }\n}',
+    function:'public class Main {\n    static String greet(String name) {\n        return "Hello, " + name + "!";\n    }\n    public static void main(String[] args) {\n        System.out.println(greet("Nafi Sir"));\n    }\n}',
+    class:'class Student {\n    String name;\n    double cgpa;\n    Student(String name, double cgpa) {\n        this.name = name;\n        this.cgpa = cgpa;\n    }\n    void show() {\n        System.out.println(name + " - CGPA: " + cgpa);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Student s = new Student("Rafiul Qador Nafi", 3.75);\n        s.show();\n    }\n}',
+    file:'import java.io.*;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        FileWriter w = new FileWriter("note.txt");\n        w.write("Hello from NAFI GPT");\n        w.close();\n        BufferedReader r = new BufferedReader(new FileReader("note.txt"));\n        System.out.println(r.readLine());\n        r.close();\n    }\n}'
+  },
+  c:{
+    hello:'#include <stdio.h>\n\nint main() {\n    printf("Hello, Nafi Sir!\\n");\n    return 0;\n}',
+    calculator:'#include <stdio.h>\n\nint main() {\n    double a = 20, b = 5;\n    printf("Sum: %.2f\\n", a + b);\n    printf("Difference: %.2f\\n", a - b);\n    printf("Product: %.2f\\n", a * b);\n    printf("Division: %.2f\\n", a / b);\n    return 0;\n}',
+    evenodd:'#include <stdio.h>\n\nint main() {\n    int n = 7;\n    printf(n % 2 == 0 ? "%d is Even\\n" : "%d is Odd\\n", n);\n    return 0;\n}',
+    prime:'#include <stdio.h>\n\nint main() {\n    int n = 17, isPrime = n > 1;\n    for (int i = 2; i * i <= n; i++) {\n        if (n % i == 0) { isPrime = 0; break; }\n    }\n    printf(isPrime ? "%d is Prime\\n" : "%d is Not Prime\\n", n);\n    return 0;\n}',
+    factorial:'#include <stdio.h>\n\nint main() {\n    int n = 5, result = 1;\n    for (int i = 1; i <= n; i++) result *= i;\n    printf("Factorial: %d\\n", result);\n    return 0;\n}',
+    fibonacci:'#include <stdio.h>\n\nint main() {\n    int a = 0, b = 1;\n    for (int i = 0; i < 10; i++) {\n        printf("%d ", a);\n        int next = a + b;\n        a = b;\n        b = next;\n    }\n    return 0;\n}',
+    loop:'#include <stdio.h>\n\nint main() {\n    for (int i = 1; i <= 10; i++) {\n        printf("%d\\n", i);\n    }\n    return 0;\n}',
+    sum:'#include <stdio.h>\n\nint main() {\n    int numbers[] = {10, 20, 30, 40, 50};\n    int total = 0;\n    for (int i = 0; i < 5; i++) total += numbers[i];\n    printf("Sum: %d\\n", total);\n    return 0;\n}',
+    sort:'#include <stdio.h>\n\nint main() {\n    int a[] = {50, 10, 40, 20, 30};\n    int n = 5;\n    for (int i = 0; i < n; i++)\n        for (int j = i + 1; j < n; j++)\n            if (a[j] < a[i]) { int t = a[i]; a[i] = a[j]; a[j] = t; }\n    for (int i = 0; i < n; i++) printf("%d ", a[i]);\n    return 0;\n}',
+    function:'#include <stdio.h>\n\nint add(int a, int b) {\n    return a + b;\n}\n\nint main() {\n    printf("Sum: %d\\n", add(10, 20));\n    return 0;\n}',
+    class:'#include <stdio.h>\n#include <string.h>\n\nstruct Student {\n    char name[50];\n    double cgpa;\n};\n\nint main() {\n    struct Student s;\n    strcpy(s.name, "Rafiul Qador Nafi");\n    s.cgpa = 3.75;\n    printf("%s - CGPA: %.2f\\n", s.name, s.cgpa);\n    return 0;\n}',
+    file:'#include <stdio.h>\n\nint main() {\n    FILE *f = fopen("note.txt", "w");\n    fprintf(f, "Hello from NAFI GPT");\n    fclose(f);\n    char line[100];\n    f = fopen("note.txt", "r");\n    fgets(line, 100, f);\n    printf("%s\\n", line);\n    fclose(f);\n    return 0;\n}'
+  },
+  html:{
+    webpage:'<!DOCTYPE html>\n<html lang="bn">\n<head>\n  <meta charset="UTF-8">\n  <title>Nafi Sir Website</title>\n  <style>\n    body { font-family: sans-serif; text-align: center; padding: 40px; background: #0f172a; color: white; }\n    h1 { color: #2dd4bf; }\n    button { padding: 12px 24px; border: none; border-radius: 24px; background: #2dd4bf; font-size: 16px; cursor: pointer; }\n  </style>\n</head>\n<body>\n  <h1>স্বাগতম, নাফি স্যার!</h1>\n  <p>এটা আমার প্রথম webpage।</p>\n  <button onclick="alert(\'Hello, Nafi Sir!\')">Click করুন</button>\n</body>\n</html>',
+    login:'<!DOCTYPE html>\n<html lang="bn">\n<head>\n  <meta charset="UTF-8">\n  <title>Login</title>\n  <style>\n    body { font-family: sans-serif; display: flex; justify-content: center; padding-top: 80px; background: #0f172a; }\n    form { background: white; padding: 30px; border-radius: 16px; width: 300px; }\n    input { width: 100%; padding: 12px; margin: 8px 0; box-sizing: border-box; }\n    button { width: 100%; padding: 12px; background: #0f766e; color: white; border: none; border-radius: 8px; cursor: pointer; }\n  </style>\n</head>\n<body>\n  <form onsubmit="event.preventDefault(); alert(\'Login successful!\')">\n    <h2>Login</h2>\n    <input type="email" placeholder="Email" required>\n    <input type="password" placeholder="Password" required>\n    <button type="submit">Login করুন</button>\n  </form>\n</body>\n</html>',
+    calculator:'<!DOCTYPE html>\n<html lang="bn">\n<head>\n  <meta charset="UTF-8">\n  <title>Calculator</title>\n</head>\n<body style="font-family:sans-serif;text-align:center;padding:40px">\n  <h1>Calculator</h1>\n  <input id="a" type="number" placeholder="First number">\n  <input id="b" type="number" placeholder="Second number">\n  <button onclick="calc()">যোগ করুন</button>\n  <h2 id="result"></h2>\n  <script>\n    function calc() {\n      const a = Number(document.getElementById(\'a\').value);\n      const b = Number(document.getElementById(\'b\').value);\n      document.getElementById(\'result\').textContent = "Sum: " + (a + b);\n    }\n  <\/script>\n</body>\n</html>'
+  }
+};
+var CODE_TOPICS=[
+  ['calculator',['calculator','ক্যালকুলেটর']],
+  ['evenodd',['even','odd','জোড়','বেজোড়','jor','bejor']],
+  ['prime',['prime','মৌলিক','moulik']],
+  ['factorial',['factorial','ফ্যাক্টোরিয়াল']],
+  ['fibonacci',['fibonacci','ফিবোনাচ্চি']],
+  ['login',['login','লগইন','log in']],
+  ['webpage',['webpage','web page','website','ওয়েবসাইট','ওয়েবপেজ']],
+  ['sort',['sort','sorting','সাজানো','sajano']],
+  ['sum',['array sum','list sum','sum of','যোগফল','jogfol']],
+  ['file',['file read','file write','file handling','ফাইল']],
+  ['class',['class','ক্লাস','object']],
+  ['function',['function','ফাংশন']],
+  ['loop',['loop','লুপ']],
+  ['hello',['hello world','hello','হ্যালো']]
+];
+function codeReply(low){
+  var lang='python',langName='Python';
+  if(hasAny(low,['javascript','java script','js ','js-','জাভাস্ক্রিপ্ট'])){lang='javascript';langName='JavaScript'}
+  else if(hasAny(low,['html','css','webpage','web page','website','ওয়েব'])){lang='html';langName='HTML/CSS'}
+  else if(hasAny(low,['java','জাভা'])){lang='java';langName='Java'}
+  else if(/(^|\s)c(\s|$| language| code| program)/.test(low)||hasAny(low,['c program','c code'])){lang='c';langName='C'}
+  var topic=null;
+  for(var i=0;i<CODE_TOPICS.length;i++){
+    if(hasAny(low,CODE_TOPICS[i][1])){topic=CODE_TOPICS[i][0];break}
+  }
+  if(!topic||!CODE_TEMPLATES[lang][topic]){
+    return 'নাফি স্যার, এই code-টা offline template-এ নেই। Offline mode-এ আমি এই code-গুলো বানাতে পারি: hello world, calculator, even/odd, prime check, factorial, fibonacci, loop, array sum, sorting, function, class, file read/write, login form আর simple webpage — Python, JavaScript, Java, C আর HTML/CSS-এ।\n\nবড় বা নতুন ধরনের code লাগলে internet চালু করে online mode-এ বলুন, পুরা code বানিয়ে দেবো।';
+  }
+  var names={hello:'Hello World',calculator:'Calculator',evenodd:'Even/Odd check',prime:'Prime check',factorial:'Factorial',fibonacci:'Fibonacci series',loop:'Loop',sum:'Array/List sum',sort:'Sorting',function:'Function',class:'Class/Object',file:'File read/write',login:'Login form',webpage:'Simple webpage'};
+  return 'নাফি স্যার, '+langName+'-এ **'+names[topic]+'** code দিলাম:\n\n```'+(lang==='javascript'?'javascript':lang)+'\n'+CODE_TEMPLATES[lang][topic]+'\n```\n\nকোনো লাইন বুঝতে চাইলে বলুন, বুঝিয়ে দেবো।';
+}
+function offlineBrain(text,attachment){
+  var raw=(text||'').trim();
+  var low=bnToEn(raw.toLowerCase());
+  if(attachment&&attachment.kind==='text'){
+    var lines=attachment.content?attachment.content.split('\n').length:0;
+    var ext=(attachment.name.split('.').pop()||'').toLowerCase();
+    var langMap={py:'Python',js:'JavaScript',java:'Java',html:'HTML',css:'CSS',c:'C',cpp:'C++',md:'Markdown',json:'JSON',txt:'Text'};
+    var first=(attachment.content||'').split('\n').filter(function(l){return l.trim()}).slice(0,3).join('\n');
+    return 'নাফি স্যার, file-টা পেয়েছি 📎\n\n**'+attachment.name+'**\n• ধরন: '+(langMap[ext]||ext.toUpperCase())+'\n• Size: '+formatSize(attachment.size)+'\n• মোট লাইন: '+lines+'\n\nশুরুর অংশ:\n```\n'+first.slice(0,400)+'\n```\n\nOffline mode-এ আমি file-এর এই basic তথ্যই বলতে পারি। File নিয়ে বিস্তারিত প্রশ্নের উত্তর পেতে internet চালু করে online mode-এ আবার পাঠান।';
+  }
+  if(attachment&&attachment.kind==='image'){
+    return 'নাফি স্যার, ছবিটা পেয়েছি 🖼️\n\n**'+attachment.name+'** ('+formatSize(attachment.size)+')\n\nকিন্তু ছবি বুঝতে internet লাগবে — offline mode-এ আমি ছবি দেখতে পারি না। Internet চালু করে আবার পাঠালে ছবিটা দেখে উত্তর দেবো।';
+  }
+  if(attachment&&attachment.kind==='pdf'){
+    return 'নাফি স্যার, PDF file-টা পেয়েছি 📎\n\n**'+attachment.name+'** ('+formatSize(attachment.size)+')\n\nPDF পড়তে online mode লাগবে। Internet চালু করে আবার পাঠান, তখন সাহায্য করতে পারবো।';
+  }
+  var noteMatch=raw.match(/^(?:note|reminder|নোট|রিমাইন্ডার)(?:\s*রাখো)?\s*[:：-]?\s*(.+)$/i)||raw.match(/(?:মনে রাখো|note rakho|mone rakho|নোট রাখো|লিখে রাখো)\s*[:：-]?\s*(.+)$/i);
+  if(noteMatch&&noteMatch[1]&&noteMatch[1].trim().length>1&&!hasAny(low,['note gulo','নোটগুলো','notes'])){
+    var notes=loadNotes();
+    notes.push({text:noteMatch[1].trim(),at:Date.now()});
+    saveNotes(notes);
+    return 'ঠিক আছে নাফি স্যার, note রেখে দিলাম 📝\n\n“'+noteMatch[1].trim()+'”\n\nমোট note এখন '+notes.length+'টা। দেখতে চাইলে বলুন: আমার নোটগুলো দেখাও';
+  }
+  if(hasAny(low,['আমার নোট','নোটগুলো','note gulo','notes dekhao','my notes','reminder gulo','রিমাইন্ডারগুলো'])){
+    var all=loadNotes();
+    if(!all.length)return 'নাফি স্যার, এখনো কোনো note রাখা নেই। বলুন যেমন: নোট রাখো কাল সকালে class আছে';
+    return 'নাফি স্যার, আপনার note-গুলো 📝\n\n'+all.map(function(n,i){return (i+1)+'. '+n.text}).join('\n');
+  }
+  if(hasAny(low,['নোট মুছে','note muche','delete notes','সব নোট delete'])){
+    saveNotes([]);
+    return 'ঠিক আছে নাফি স্যার, সব note মুছে দিলাম।';
+  }
+  if(hasAny(low,['code','কোড','program','প্রোগ্রাম','script'])||hasAny(low,['calculator ban','login form','webpage ban','website ban'])){
+    return codeReply(low);
+  }
+  var math=tryMath(raw);
+  if(math)return math;
+  var conv=low.match(/([\d.]+)\s*(km|mile|kg|pound|inch|cm|celsius|fahrenheit|কিমি|মাইল|কেজি)/);
+  if(conv){
+    var v=parseFloat(conv[1]),u=conv[2],out=null;
+    if(u==='km'||u==='কিমি')out=v+' km = **'+(Math.round(v*0.621371*100)/100)+' mile**';
+    else if(u==='mile'||u==='মাইল')out=v+' mile = **'+(Math.round(v*1.60934*100)/100)+' km**';
+    else if(u==='kg'||u==='কেজি')out=v+' kg = **'+(Math.round(v*2.20462*100)/100)+' pound**';
+    else if(u==='pound')out=v+' pound = **'+(Math.round(v*0.453592*100)/100)+' kg**';
+    else if(u==='inch')out=v+' inch = **'+(Math.round(v*2.54*100)/100)+' cm**';
+    else if(u==='cm')out=v+' cm = **'+(Math.round(v/2.54*100)/100)+' inch**';
+    else if(u==='celsius')out=v+'°C = **'+(Math.round((v*9/5+32)*100)/100)+'°F**';
+    else if(u==='fahrenheit')out=v+'°F = **'+(Math.round((v-32)*5/9*100)/100)+'°C**';
+    if(out)return 'নাফি স্যার, '+out;
+  }
+  var now=new Date();
+  var days=['রবিবার','সোমবার','মঙ্গলবার','বুধবার','বৃহস্পতিবার','শুক্রবার','শনিবার'];
+  var months=['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];
+  if(hasAny(low,['কয়টা বাজে','সময় কত','time ki','what time','koyta baje','somoy koto'])){
+    var h=now.getHours(),ampm=h>=12?'বিকেল/রাত':'সকাল',h12=h%12||12;
+    return 'নাফি স্যার, এখন সময় **'+h12+':'+String(now.getMinutes()).padStart(2,'0')+'** ('+ampm+')। আজ '+days[now.getDay()]+', '+now.getDate()+' '+months[now.getMonth()]+' '+now.getFullYear()+'।';
+  }
+  if(hasAny(low,['আজকের তারিখ','তারিখ কত','date ki','what date','আজ কি বার','কী বার','ki bar','tarikh'])){
+    return 'নাফি স্যার, আজ **'+days[now.getDay()]+'**, '+now.getDate()+' '+months[now.getMonth()]+' '+now.getFullYear()+'।';
+  }
+  if(hasAny(low,['তুমি কে','তোমার নাম','who are you','your name','tumi ke','tomar nam','কার তৈরি','কে বানাইছে','কে বানিয়েছে'])){
+    return 'আমি **NAFI GPT**, আপনার personal AI assistant, নাফি স্যার। আপনি Rafiul Qador Nafi — AIUB-তে BSc CSE পড়ছেন, Full Stack ও Flutter developer, AI আর Cybersecurity শিখছেন। এখন আমি offline mode-এ আছি, তবু basic কাজগুলো করতে পারি।';
+  }
+  if(hasAny(low,['কেমন আছো','কেমন আছেন','how are you','kemon acho','kemon aso'])){
+    return 'আলহামদুলিল্লাহ, ভালো আছি নাফি স্যার! 😊 আপনি কেমন আছেন? আজ কী সাহায্য করতে পারি?';
+  }
+  if(hasAny(low,['আসসালামু','assalamu','সালাম'])){
+    return 'ওয়ালাইকুম আসসালাম, নাফি স্যার! 😊 কীভাবে সাহায্য করতে পারি?';
+  }
+  if(/^(hi|hello|hey)(\s|$|!)/.test(low)||hasAny(low,['হাই','হ্যালো','হেলো'])||hasAny(low,['শুভ সকাল','শুভ রাত্রি','good morning','good night','good evening'])){
+    return 'স্বাগতম, নাফি স্যার! 👋 আমি NAFI GPT, offline mode-এও আপনার পাশে আছি। হিসাব, note, code বা পড়াশোনার প্রশ্ন — বলুন কী লাগবে।';
+  }
+  if(hasAny(low,['ধন্যবাদ','thank','shukriya','শুকরিয়া'])){
+    return 'আপনাকেও ধন্যবাদ, নাফি স্যার! 😊 আর কিছু লাগলে বলুন।';
+  }
+  if(hasAny(low,['বিদায়','bye','আল্লাহ হাফেজ','allah hafez'])){
+    return 'আল্লাহ হাফেজ, নাফি স্যার! 👋 ভালো থাকবেন, আবার কথা হবে।';
+  }
+  if(hasAny(low,['জোকস','joke','হাসাও','মজার কথা','funny'])){
+    return OFFLINE_JOKES[Math.floor(Math.random()*OFFLINE_JOKES.length)];
+  }
+  if(hasAny(low,['কী কী পারো','কি কি পারো','তুমি কী পারো','help','সাহায্য','ki ki paro','what can you do','offline mode'])){
+    return 'নাফি স্যার, offline mode-এ আমি পারি:\n\n• কথা বলা ও basic প্রশ্নের উত্তর\n• হিসাব — যেমন: 25+17 কত, 12 গুণ 8\n• সময়, তারিখ, বার বলা\n• Note/reminder রাখা ও দেখানো\n• Code বানানো — Python, JavaScript, Java, C, HTML/CSS template\n• পড়াশোনার concept বোঝানো — HTML, Python, ML, OOP ইত্যাদি\n• জোকস শোনানো 😄\n\nInternet চালু থাকলে online mode-এ আরও বড় প্রশ্ন, ছবি বোঝা আর ছবি বানানোও পারবো।';
+  }
+  if(hasAny(low,['আবহাওয়া','weather','বৃষ্টি হবে','খবর','news','আজকের খবর'])){
+    return 'নাফি স্যার, আবহাওয়া বা আজকের খবর জানতে internet লাগবে — offline mode-এ live তথ্য আমার কাছে নেই। Internet চালু করে জিজ্ঞেস করলে বলে দেবো।';
+  }
+  if(hasAny(low,['ছবি বানাও','image ban','draw','ছবি তৈরি'])){
+    return 'নাফি স্যার, ছবি বানাতে internet লাগবে — offline mode-এ ছবি বানানো যায় না। Internet চালু করে বললেই বানিয়ে দেবো 🎨';
+  }
+  for(var c=0;c<OFFLINE_CONCEPTS.length;c++){
+    if(hasAny(low,OFFLINE_CONCEPTS[c][0]))return OFFLINE_CONCEPTS[c][1]+'\n\nআরও বিস্তারিত জানতে চাইলে online mode-এ জিজ্ঞেস করুন, নাফি স্যার।';
+  }
+  return 'নাফি স্যার, এই প্রশ্নটার উত্তর offline mode-এ আমার কাছে নেই। Offline-এ আমি হিসাব, সময়/তারিখ, note রাখা, code template আর পড়াশোনার basic concept-এ সাহায্য করতে পারি।\n\nযেমন বলুন: “25+17 কত”, “Python-এ prime code দাও”, “নোট রাখো কাল class আছে”। বড় প্রশ্নের জন্য internet চালু করে আবার জিজ্ঞেস করুন।';
+}
+function formatSize(bytes){
+  if(!bytes&&bytes!==0)return '';
+  if(bytes<1024)return bytes+' B';
+  if(bytes<1024*1024)return Math.round(bytes/102.4)/10+' KB';
+  return Math.round(bytes/104857.6)/10+' MB';
+}
+
 function friendlyError(e){
   var m=(e.message||'').toLowerCase();
   var detail=(e.detail||e.message||'').replace(/\s+/g,' ').trim().slice(0,260);
@@ -546,23 +853,70 @@ function friendlyError(e){
   if(e.status===404)return 'নাফি স্যার, আপনার key-তে কোনো chat model খুঁজে পেলাম না। '+(e.provider==='Groq'?'console.groq.com-এ নতুন একটা API key বানিয়ে Settings-এ বসান।':'Google AI Studio-তে নতুন একটা API key বানিয়ে Settings-এ বসান।')+tech;
   return 'দুঃখিত নাফি স্যার, একটা সমস্যা হয়েছে: '+(e.message||e)+tech;
 }
+function clearAttach(){
+  state.attachment=null;
+  var bar=$('attachBar');bar.style.display='none';bar.innerHTML='';
+  $('fileInput').value='';
+}
+function showAttachBar(){
+  var a=state.attachment,bar=$('attachBar');
+  if(!a){clearAttach();return}
+  bar.innerHTML='';
+  if(a.kind==='image'&&a.dataUrl){var img=document.createElement('img');img.src=a.dataUrl;bar.appendChild(img)}
+  var span=document.createElement('span');
+  span.textContent=(a.kind==='image'?'🖼️ ':a.kind==='pdf'?'📕 ':'📄 ')+a.name+' ('+formatSize(a.size)+')';
+  bar.appendChild(span);
+  var btn=document.createElement('button');btn.textContent='✕';btn.onclick=clearAttach;
+  bar.appendChild(btn);
+  bar.style.display='flex';
+}
+function handleAttach(input){
+  var file=input.files&&input.files[0];
+  if(!file)return;
+  if(file.size>10*1024*1024){toast('File-টা অনেক বড়, নাফি স্যার — 10 MB-এর নিচে পাঠান');input.value='';return}
+  var ext=(file.name.split('.').pop()||'').toLowerCase();
+  var reader=new FileReader();
+  if(file.type.indexOf('image/')===0){
+    reader.onload=function(){
+      state.attachment={kind:'image',name:file.name,size:file.size,dataUrl:reader.result};
+      showAttachBar();toast('ছবি যোগ হয়েছে, নাফি স্যার 🖼️');
+    };
+    reader.readAsDataURL(file);
+  }else if(ext==='pdf'||file.type==='application/pdf'){
+    state.attachment={kind:'pdf',name:file.name,size:file.size};
+    showAttachBar();toast('PDF যোগ হয়েছে, নাফি স্যার 📎');
+  }else if(['txt','py','js','java','html','css','c','cpp','md','json'].indexOf(ext)>-1){
+    reader.onload=function(){
+      var content=String(reader.result||'');
+      state.attachment={kind:'text',name:file.name,size:file.size,content:content.slice(0,12000),truncated:content.length>12000};
+      showAttachBar();toast('File যোগ হয়েছে, নাফি স্যার 📎');
+    };
+    reader.readAsText(file);
+  }else{
+    toast('এই ধরনের file এখনো নেওয়া যায় না, নাফি স্যার');
+    input.value='';
+  }
+}
 async function send(){
   var text=$('input').value.trim();
-  if(!text||state.busy)return;
-  if(!state.groqKey&&!state.apiKey){openSettings();toast('আগে free Groq API key-টা বসান, নাফি স্যার');return}
+  var attachment=state.attachment;
+  if(state.busy)return;
+  if(!text&&!attachment)return;
+  if(!text)text=attachment.kind==='image'?'এই ছবিটা সম্পর্কে বলো':'এই file-টা সম্পর্কে বলো';
   var chat=ensureChat();
   var imageMode=state.imageMode||/^একটা.*ছবি বানাও|^ছবি বানাও|^draw |^generate (an )?image/i.test(text);
-  chat.messages.push({role:'user',text:text});
+  var userText=attachment?text+'\n📎 '+attachment.name:text;
+  chat.messages.push({role:'user',text:userText});
   if(chat.title==='New chat')chat.title=text.slice(0,42);
   save();renderList();
-  appendBubble('user',text);
-  $('input').value='';autoGrow();
+  appendBubble('user',userText,attachment&&attachment.kind==='image'?attachment.dataUrl:null);
+  $('input').value='';autoGrow();clearAttach();
   state.busy=true;$('sendBtn').disabled=true;
   var bubble=appendBubble('ai','');
   bubble.innerHTML='<span class="typing"><span></span><span></span><span></span></span>';
   try{
-    if(imageMode){
-      if(!state.apiKey)throw new Error('নাফি স্যার, ছবি বানাতে Gemini API key লাগবে — Settings-এ ঐচ্ছিক Gemini key-টা বসান। Chat ও voice Groq দিয়েই চলবে।');
+    if(imageMode&&!attachment){
+      if(!navigator.onLine||!state.apiKey)throw new Error('নাফি স্যার, ছবি বানাতে internet আর Gemini API key লাগবে — offline mode-এ ছবি বানানো যায় না। Internet চালু করে Settings-এ Gemini key বসালে ছবি বানাতে পারবো।');
       var data=await geminiSmart('image',{
         contents:[{role:'user',parts:[{text:text}]}],
         generationConfig:{responseModalities:['TEXT','IMAGE']}
@@ -582,24 +936,48 @@ async function send(){
     }else{
       var recent=chat.messages.filter(function(m){return !m.image}).slice(-24);
       var reply='';
-      if(state.groqKey){
-        var msgs=[{role:'system',content:SYSTEM}].concat(recent.map(function(m){
-          return {role:m.role==='user'?'user':'assistant',content:m.text};
-        }));
-        try{reply=await groqSmart(msgs)}
-        catch(ge){if(!state.apiKey)throw ge}
-      }
-      if(!reply){
-        var history=recent.map(function(m){
-          return {role:m.role==='user'?'user':'model',parts:[{text:m.text}]};
-        });
-        var data2=await geminiSmart('chat',{
-          systemInstruction:{parts:[{text:SYSTEM}]},
-          contents:history,
-          generationConfig:{temperature:0.8,maxOutputTokens:2048}
-        });
-        var cand=(data2.candidates||[])[0]||{};
-        reply=(((cand.content||{}).parts)||[]).filter(function(p){return p.text}).map(function(p){return p.text}).join('').trim();
+      if(!isOnlineMode()){
+        reply=offlineBrain(text,attachment);
+      }else{
+        try{
+          if(attachment&&attachment.kind==='image'&&state.groqKey){
+            reply=await groqCall('meta-llama/llama-4-scout-17b-16e-instruct',[
+              {role:'system',content:SYSTEM},
+              {role:'user',content:[
+                {type:'text',text:text},
+                {type:'image_url',image_url:{url:attachment.dataUrl}}
+              ]}
+            ]);
+          }else if(attachment&&attachment.kind==='pdf'){
+            reply=offlineBrain(text,attachment);
+          }else{
+            var promptText=text;
+            if(attachment&&attachment.kind==='text'){
+              promptText=text+'\n\n[Attached file: '+attachment.name+(attachment.truncated?', first part shown':'')+']\n'+attachment.content;
+            }
+            if(state.groqKey){
+              var msgs=[{role:'system',content:SYSTEM}].concat(recent.slice(0,-1).map(function(m){
+                return {role:m.role==='user'?'user':'assistant',content:m.text};
+              })).concat([{role:'user',content:promptText}]);
+              try{reply=await groqSmart(msgs)}
+              catch(ge){if(!state.apiKey)throw ge}
+            }
+            if(!reply){
+              var history=recent.slice(0,-1).map(function(m){
+                return {role:m.role==='user'?'user':'model',parts:[{text:m.text}]};
+              }).concat([{role:'user',parts:[{text:promptText}]}]);
+              var data2=await geminiSmart('chat',{
+                systemInstruction:{parts:[{text:SYSTEM}]},
+                contents:history,
+                generationConfig:{temperature:0.8,maxOutputTokens:2048}
+              });
+              var cand=(data2.candidates||[])[0]||{};
+              reply=(((cand.content||{}).parts)||[]).filter(function(p){return p.text}).map(function(p){return p.text}).join('').trim();
+            }
+          }
+        }catch(onlineErr){
+          reply=offlineBrain(text,attachment)+'\n\n(Online সংযোগ পাইনি বলে offline mode-এ উত্তর দিলাম, নাফি স্যার।)';
+        }
       }
       if(!reply)reply='দুঃখিত নাফি স্যার, উত্তর তৈরি করতে পারলাম না। আবার লিখুন।';
       bubble.innerHTML=fmt(reply);
@@ -620,7 +998,7 @@ async function send(){
 (function init(){
   if(window.innerWidth>720)$('sidebar').classList.remove('hidden');
   var firstOpen=!localStorage.getItem('nafigpt_greeted');
-  renderAll();
+  renderAll();updateMode();
   if(firstOpen){
     localStorage.setItem('nafigpt_greeted','1');
     var chat=ensureChat();
@@ -630,7 +1008,7 @@ async function send(){
       save();renderAll();
     }
     if(state.voice)setTimeout(function(){speak(GREETING)},600);
-    if(!state.groqKey&&!state.apiKey)setTimeout(function(){toast('Settings-এ free Groq API key বসালেই chat শুরু, নাফি স্যার')},900);
+    if(!state.groqKey&&!state.apiKey)setTimeout(function(){toast('Offline mode চালু আছে, নাফি স্যার — key ছাড়াই chat শুরু করুন')},900);
   }
 })();
 </script>
