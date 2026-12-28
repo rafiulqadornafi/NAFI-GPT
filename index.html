@@ -787,28 +787,40 @@ function offlineBrain(text,attachment){
   if(hasAny(low,['আজকের তারিখ','তারিখ কত','date ki','what date','আজ কি বার','কী বার','ki bar','tarikh'])){
     return 'নাফি স্যার, আজ **'+days[now.getDay()]+'**, '+now.getDate()+' '+months[now.getMonth()]+' '+now.getFullYear()+'।';
   }
-  if(hasAny(low,['তুমি কে','তোমার নাম','who are you','your name','tumi ke','tomar nam','কার তৈরি','কে বানাইছে','কে বানিয়েছে'])){
-    return 'আমি **NAFI GPT**, আপনার personal AI assistant, নাফি স্যার। আপনি Rafiul Qador Nafi — AIUB-তে BSc CSE পড়ছেন, Full Stack ও Flutter developer, AI আর Cybersecurity শিখছেন। এখন আমি offline mode-এ আছি, তবু basic কাজগুলো করতে পারি।';
+  if(hasAny(low,['আমার নাম','আমি কে','amr nam','amar nam','ami ke','my name','who am i','আমাকে চেনো','amake cheno'])){
+    return 'আপনার নাম **Rafiul Qador Nafi**, নাফি স্যার। আপনি AIUB-তে BSc CSE পড়ছেন, Full Stack ও Flutter developer, আর AI ও Cybersecurity শিখছেন। আমি আপনারই personal AI assistant, NAFI GPT।';
   }
-  if(hasAny(low,['কেমন আছো','কেমন আছেন','how are you','kemon acho','kemon aso'])){
+  if(hasAny(low,['তুমি কে','তোমার নাম','নাম কি','নাম কী','who are you','your name','what is your name','tumi ke','tomar nam','tmr nam','tumar nam','nam ki','name ki','কার তৈরি','কে বানাইছে','কে বানিয়েছে','ke banaiso','ke banaiche'])){
+    return 'আমার নাম **NAFI GPT**, নাফি স্যার। আমি আপনার personal AI assistant — আপনার জন্যই বানানো। এখন offline mode-এ আছি, তবু হিসাব, note, code আর basic প্রশ্নে সাহায্য করতে পারি।';
+  }
+  if(hasAny(low,['কেমন আছো','কেমন আছেন','কেমন আছ','how are you','kemon acho','kemon aso','kemon aco','kmn acho','kmn aso','ki obostha','কী অবস্থা'])){
     return 'আলহামদুলিল্লাহ, ভালো আছি নাফি স্যার! 😊 আপনি কেমন আছেন? আজ কী সাহায্য করতে পারি?';
   }
-  if(hasAny(low,['আসসালামু','assalamu','সালাম'])){
-    return 'ওয়ালাইকুম আসসালাম, নাফি স্যার! 😊 কীভাবে সাহায্য করতে পারি?';
+  if(hasAny(low,['কি করো','কী করো','কি করছো','কী করছ','ki koro','ki korcho','ki korteso','what are you doing'])){
+    return 'নাফি স্যার, আমি আপনার জন্যই অপেক্ষা করছিলাম 😊 এখন offline mode-এ আছি — হিসাব, note, code বা পড়াশোনার প্রশ্ন বলুন, সাহায্য করছি।';
   }
-  if(/^(hi|hello|hey)(\s|$|!)/.test(low)||hasAny(low,['হাই','হ্যালো','হেলো'])||hasAny(low,['শুভ সকাল','শুভ রাত্রি','good morning','good night','good evening'])){
-    return 'স্বাগতম, নাফি স্যার! 👋 আমি NAFI GPT, offline mode-এও আপনার পাশে আছি। হিসাব, note, code বা পড়াশোনার প্রশ্ন — বলুন কী লাগবে।';
+  if(hasAny(low,['তোমার বয়স','বয়স কত','boyosh koto','boyos koto','how old are you','your age'])){
+    return 'নাফি স্যার, আমি একটা AI assistant, আমার মানুষের মতো বয়স নেই। তবে আমি সবসময় আপনার পাশে আছি, দিন-রাত যেকোনো সময়।';
   }
-  if(hasAny(low,['ধন্যবাদ','thank','shukriya','শুকরিয়া'])){
-    return 'আপনাকেও ধন্যবাদ, নাফি স্যার! 😊 আর কিছু লাগলে বলুন।';
+  if(hasAny(low,['কোথায় থাকো','কোথায় থাক','kothay thako','kothai thako','where do you live','তোমার বাসা'])){
+    return 'নাফি স্যার, আমি আপনার phone আর laptop-এর ভিতরেই থাকি 😊 যেখানেই যান, NAFI GPT আপনার সাথেই আছে — offline-এও।';
   }
-  if(hasAny(low,['বিদায়','bye','আল্লাহ হাফেজ','allah hafez'])){
+  if(hasAny(low,['আসসালামু','assalamu','সালাম','salam'])){
+    return 'ওয়ালাইকুম আসসালাম, নাফি স্যার! 😊 কেমন আছেন? কীভাবে সাহায্য করতে পারি?';
+  }
+  if(/^(hi|hello|hey|hii+|hlw)(\s|$|!)/.test(low)||hasAny(low,['হাই','হ্যালো','হেলো'])||hasAny(low,['শুভ সকাল','শুভ রাত্রি','শুভ দুপুর','শুভ সন্ধ্যা','good morning','good night','good evening','good afternoon'])){
+    return 'হ্যালো, নাফি স্যার! 👋 আমি NAFI GPT, আপনার personal assistant। কেমন আছেন? হিসাব, note, code বা পড়াশোনার প্রশ্ন — বলুন কী লাগবে।';
+  }
+  if(hasAny(low,['ধন্যবাদ','thank','shukriya','শুকরিয়া','dhonnobad','dhonnobaad','thanks'])){
+    return 'আপনাকেও ধন্যবাদ, নাফি স্যার! 😊 আর কিছু লাগলে বলুন, আমি আছি।';
+  }
+  if(hasAny(low,['বিদায়','bye','আল্লাহ হাফেজ','allah hafez','biday','goodbye','tata','টা টা'])){
     return 'আল্লাহ হাফেজ, নাফি স্যার! 👋 ভালো থাকবেন, আবার কথা হবে।';
   }
   if(hasAny(low,['জোকস','joke','হাসাও','মজার কথা','funny'])){
     return OFFLINE_JOKES[Math.floor(Math.random()*OFFLINE_JOKES.length)];
   }
-  if(hasAny(low,['কী কী পারো','কি কি পারো','তুমি কী পারো','help','সাহায্য','ki ki paro','what can you do','offline mode'])){
+  if(hasAny(low,['কী কী পারো','কি কি পারো','তুমি কী পারো','কি করতে পারো','কী করতে পারো','ki korte paro','ki ki paro','tumi ki paro','help','সাহায্য','what can you do','offline mode','তোমার কাজ কি','tomar kaj ki'])){
     return 'নাফি স্যার, offline mode-এ আমি পারি:\n\n• কথা বলা ও basic প্রশ্নের উত্তর\n• হিসাব — যেমন: 25+17 কত, 12 গুণ 8\n• সময়, তারিখ, বার বলা\n• Note/reminder রাখা ও দেখানো\n• Code বানানো — Python, JavaScript, Java, C, HTML/CSS template\n• পড়াশোনার concept বোঝানো — HTML, Python, ML, OOP ইত্যাদি\n• জোকস শোনানো 😄\n\nInternet চালু থাকলে online mode-এ আরও বড় প্রশ্ন, ছবি বোঝা আর ছবি বানানোও পারবো।';
   }
   if(hasAny(low,['আবহাওয়া','weather','বৃষ্টি হবে','খবর','news','আজকের খবর'])){

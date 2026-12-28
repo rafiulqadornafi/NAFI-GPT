@@ -8,7 +8,7 @@ NAFI GPT is a personal AI assistant built by **Rafiul Qador Nafi**, available as
 - Bangla / English / Banglish chat with conversation context
 - **Voice Call mode** — talk by voice, get spoken replies in a continuous loop
 - Voice input and voice reply toggle
-- **Offline mode (v1.4)** — works without internet or API key for everyday chat, time/date, calculations, notes/reminders, study concepts and voice replies, with an Online/Offline indicator
+- **Offline mode (v1.5)** — works without internet or API key for everyday chat, time/date, calculations, notes/reminders, study concepts and voice replies, with an Online/Offline indicator
 - **Offline code generation** — Python, JavaScript, Java, C and HTML/CSS snippets such as calculator, prime check, factorial, fibonacci, sorting, login form and simple webpage
 - **Image and file attach (📎)** — send images for preview and online vision answers, or text/code files that are read locally and can be discussed in chat
 - Image generation mode (optional Gemini key)
