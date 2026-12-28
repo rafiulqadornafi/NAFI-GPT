@@ -3,6 +3,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
@@ -11,6 +12,7 @@ import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -24,6 +26,7 @@ public class MainActivity extends Activity {
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private boolean pendingVoice = false;
+    private ValueCallback<Uri[]> fileCallback;
     private void js(final String code) {
         runOnUiThread(new Runnable() { public void run() {
             if (webView != null) webView.evaluateJavascript(code, null);
@@ -130,6 +133,28 @@ public class MainActivity extends Activity {
             @Override public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(new Runnable() { public void run() { request.grant(request.getResources()); }});
             }
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = callback;
+                Intent intent;
+                try { intent = params.createIntent(); }
+                catch (Exception e) {
+                    intent = new Intent(Intent.ACTION_GET_CONTENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("*/*");
+                }
+                String[] types = params.getAcceptTypes();
+                if (types != null && types.length > 0 && types[0] != null && !types[0].isEmpty()) {
+                    intent.putExtra(Intent.EXTRA_MIME_TYPES, types);
+                }
+                try { startActivityForResult(Intent.createChooser(intent, "ছবি বা file বাছুন"), 4001); }
+                catch (Exception e) {
+                    fileCallback = null;
+                    callback.onReceiveValue(null);
+                    return false;
+                }
+                return true;
+            }
         });
         webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
         setContentView(webView);
@@ -137,6 +162,22 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == 4001) {
+            if (fileCallback == null) return;
+            Uri[] result = null;
+            if (res == RESULT_OK && data != null) {
+                if (data.getClipData() != null) {
+                    int count = data.getClipData().getItemCount();
+                    result = new Uri[count];
+                    for (int i = 0; i < count; i++) result[i] = data.getClipData().getItemAt(i).getUri();
+                } else if (data.getData() != null) {
+                    result = new Uri[]{data.getData()};
+                }
+            }
+            fileCallback.onReceiveValue(result);
+            fileCallback = null;
+            return;
+        }
         if (req != 2001) return;
         if (res == RESULT_OK && data != null) {
             ArrayList<String> list = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);

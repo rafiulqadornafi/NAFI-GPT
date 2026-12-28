@@ -638,9 +638,22 @@ function handleAttach(input){
   var reader=new FileReader();
   if(file.type.indexOf('image/')===0){
     reader.onload=function(){
-      state.attachment={kind:'image',name:file.name,size:file.size,dataUrl:reader.result};
-      showAttachBar();toast('ছবি যোগ হয়েছে, নাফি স্যার 🖼️');
+      var img=new Image();
+      img.onload=function(){
+        var max=1024,w=img.width,h=img.height;
+        if(w>max||h>max){var sc=max/Math.max(w,h);w=Math.round(w*sc);h=Math.round(h*sc)}
+        var cv=document.createElement('canvas');cv.width=w;cv.height=h;
+        cv.getContext('2d').drawImage(img,0,0,w,h);
+        state.attachment={kind:'image',name:file.name,size:file.size,dataUrl:cv.toDataURL('image/jpeg',0.85)};
+        showAttachBar();toast('ছবি যোগ হয়েছে, নাফি স্যার 🖼️');
+      };
+      img.onerror=function(){
+        state.attachment={kind:'image',name:file.name,size:file.size,dataUrl:reader.result};
+        showAttachBar();toast('ছবি যোগ হয়েছে, নাফি স্যার 🖼️');
+      };
+      img.src=reader.result;
     };
+    reader.onerror=function(){toast('ছবিটা পড়তে পারলাম না, নাফি স্যার — আবার চেষ্টা করুন')};
     reader.readAsDataURL(file);
   }else if(ext==='pdf'||file.type==='application/pdf'){
     state.attachment={kind:'pdf',name:file.name,size:file.size};
@@ -702,13 +715,17 @@ async function send(){
         reply='নাফি স্যার, PDF file-টা পেয়েছি 📎 **'+attachment.name+'** ('+formatSize(attachment.size)+')।\n\nকিন্তু PDF সরাসরি পড়তে পারি না। File-এর লেখা copy করে পাঠান, অথবা text/code file (.txt, .py, .js) পাঠালে পড়ে উত্তর দেবো।';
       }else if(attachment&&attachment.kind==='image'){
         if(!state.groqKey)throw new Error('নাফি স্যার, ছবি বুঝতে Groq API key লাগবে — Settings ⚙️-এ গিয়ে free Groq key বসান।');
-        reply=await groqCall('meta-llama/llama-4-scout-17b-16e-instruct',[
-          {role:'system',content:SYSTEM},
-          {role:'user',content:[
-            {type:'text',text:text},
-            {type:'image_url',image_url:{url:attachment.dataUrl}}
-          ]}
-        ]);
+        try{
+          reply=await groqCall('meta-llama/llama-4-scout-17b-16e-instruct',[
+            {role:'system',content:SYSTEM},
+            {role:'user',content:[
+              {type:'text',text:text},
+              {type:'image_url',image_url:{url:attachment.dataUrl}}
+            ]}
+          ]);
+        }catch(ve){
+          throw new Error('নাফি স্যার, ছবিটা পাঠানো গেছে কিন্তু AI ছবি পড়তে পারেনি'+(ve&&ve.status?' (error '+ve.status+')':'')+'। Internet ঠিক আছে কিনা দেখে আবার ছবিটা পাঠান।');
+        }
       }else{
         var promptText=text;
         if(attachment&&attachment.kind==='text'){
